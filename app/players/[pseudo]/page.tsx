@@ -72,7 +72,7 @@ export default function PlayerPage({ params }: { params: Promise<{ pseudo: strin
           <div className="flex items-end gap-5 -mt-10 pb-5 flex-wrap">
             {/* Avatar */}
             <div
-              className={`w-20 h-20 rounded-full flex items-center justify-center text-black font-black text-[1.75rem] shrink-0 border-[3px] border-[var(--bg-secondary)] ${!player.avatarUrl ? "bg-gradient-to-br from-[var(--accent-green)] to-[var(--accent-blue)]" : ""}`}
+              className={`relative z-10 w-20 h-20 rounded-full flex items-center justify-center text-black font-black text-[1.75rem] shrink-0 border-[3px] border-[var(--bg-secondary)] ${!player.avatarUrl ? "bg-gradient-to-br from-[var(--accent-green)] to-[var(--accent-blue)]" : ""}`}
               style={player.avatarUrl ? { background: `url(${player.avatarUrl}) center/cover` } : undefined}
             >
               {!player.avatarUrl && player.pseudo.slice(0, 2).toUpperCase()}

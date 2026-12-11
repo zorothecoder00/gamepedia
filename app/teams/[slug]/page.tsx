@@ -75,7 +75,7 @@ export default function TeamPage({ params }: { params: Promise<{ slug: string }>
           <div className="flex items-end gap-5 -mt-11 pb-5 flex-wrap">
             {/* Logo */}
             <div
-              className="w-[88px] h-[88px] rounded-xl flex items-center justify-center text-[2.75rem] shrink-0 overflow-hidden"
+              className="relative z-10 w-[88px] h-[88px] rounded-xl flex items-center justify-center text-[2.75rem] shrink-0 overflow-hidden"
               style={{ background: `${color}22`, border: `3px solid ${color}55` }}
             >
               {team.logoUrl ? <Image src={team.logoUrl} alt={team.name} width={88} height={88} className="w-full h-full object-cover" /> : "🛡️"}
