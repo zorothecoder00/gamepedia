@@ -49,8 +49,12 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashPassword(password);
     const user = await db.$transaction(async (tx) => {
+      // Amorçage : le tout premier compte de la plateforme devient ADMIN.
+      // Condition stricte (base vide) pour ne jamais se redéclencher ensuite ;
+      // la transaction sérialisable empêche deux premiers comptes simultanés.
+      const isFirstUser = (await tx.user.count()) === 0;
       const u = await tx.user.create({
-        data: { email, username, passwordHash },
+        data: { email, username, passwordHash, ...(isFirstUser && { role: "ADMIN" as const }) },
         select: { id: true, email: true, username: true, role: true, createdAt: true },
       });
       if (player?.mode === "claim") {
@@ -63,7 +67,7 @@ export async function POST(request: NextRequest) {
         });
       }
       return u;
-    });
+    }, { isolationLevel: "Serializable" });
 
     const token = await issueEmailVerificationToken(user.id);
     const verifyUrl = new URL(

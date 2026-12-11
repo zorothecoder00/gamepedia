@@ -5,6 +5,7 @@ const dbMock = {
   user: {
     findFirst: vi.fn(),
     create: vi.fn(),
+    count: vi.fn(),
   },
   player: {
     findUnique: vi.fn(),
@@ -35,6 +36,7 @@ beforeEach(() => {
   (checkRateLimit as ReturnType<typeof vi.fn>).mockReturnValue(true);
   (issueEmailVerificationToken as ReturnType<typeof vi.fn>).mockResolvedValue("raw-token-abc");
   dbMock.user.findFirst.mockResolvedValue(null);
+  dbMock.user.count.mockResolvedValue(3);
   dbMock.user.create.mockResolvedValue({
     id: "u1",
     email: validBody.email,
@@ -68,6 +70,20 @@ describe("POST /api/auth/register", () => {
       validBody.email,
       expect.stringContaining("/auth/verify-email/confirm?token=raw-token-abc"),
     );
+  });
+
+  it("le tout premier compte de la plateforme devient ADMIN", async () => {
+    dbMock.user.count.mockResolvedValue(0);
+    await POST(makeRequest("http://localhost/api/auth/register", validBody));
+    expect(dbMock.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ role: "ADMIN" }) }),
+    );
+  });
+
+  it("les comptes suivants gardent le rôle par défaut", async () => {
+    await POST(makeRequest("http://localhost/api/auth/register", validBody));
+    const { data } = dbMock.user.create.mock.calls[0][0];
+    expect(data.role).toBeUndefined();
   });
 
   it("sans profil joueur, ne crée ni joueur ni demande", async () => {
