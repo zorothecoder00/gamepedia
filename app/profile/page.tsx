@@ -10,6 +10,7 @@ import { useApi } from "@/hooks/useApi";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethodType } from "@/app/wagers/wager-ui";
+import PlayerClaimPicker, { type ClaimCandidate } from "@/app/components/PlayerClaimPicker";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -388,6 +389,9 @@ export default function ProfilePage() {
       {/* Contenu */}
       <div className="max-w-6xl mx-auto px-6 py-8">
 
+        {/* Compte sans joueur : revendiquer un joueur existant */}
+        {!player && <PlayerClaimPanel />}
+
         {/* ── Mon profil ── */}
         {activeTab === 0 && (
           <div className="grid lg:grid-cols-[2fr_1fr] gap-8">
@@ -741,6 +745,87 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Revendication d'un joueur existant ──────────────────────
+
+interface MyClaim {
+  id: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  reviewNote: string | null;
+  createdAt: string;
+  player: { pseudo: string };
+}
+
+function PlayerClaimPanel() {
+  const { data: claims, loading, refetch } = useApi<MyClaim[]>("/api/player-claims", []);
+  const [selected, setSelected] = useState<ClaimCandidate | null>(null);
+  const [message, setMessage] = useState("");
+  const { mutate, loading: sending } = useMutation(
+    "/api/player-claims", "POST", undefined, "Demande envoyée : un admin va la vérifier.",
+  );
+
+  if (loading) return null;
+
+  const latest = claims?.[0];
+  const box = "bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-5 mb-8";
+
+  if (latest?.status === "PENDING") {
+    return (
+      <div className={box}>
+        <h2 className="text-base font-bold text-[var(--text-primary)] mb-1">Demande en cours de vérification</h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Vous avez demandé à être rattaché au joueur{" "}
+          <strong className="text-[var(--text-primary)]">{latest.player.pseudo}</strong> le{" "}
+          {new Date(latest.createdAt).toLocaleDateString("fr-FR")}. Un admin va la vérifier ;
+          vous serez notifié de sa décision.
+        </p>
+      </div>
+    );
+  }
+
+  const submit = async () => {
+    if (!selected) return;
+    const r = await mutate({ playerId: selected.id, message: message.trim() || undefined });
+    if (r) {
+      setSelected(null);
+      setMessage("");
+      refetch();
+    }
+  };
+
+  return (
+    <div className={box}>
+      <h2 className="text-base font-bold text-[var(--text-primary)] mb-1">Vous avez déjà joué un tournoi ?</h2>
+      <p className="text-sm text-[var(--text-secondary)] mb-4">
+        Votre compte n&apos;est rattaché à aucun joueur. Retrouvez votre profil pour récupérer
+        votre palmarès et vos points : un admin validera la demande.
+      </p>
+      {latest?.status === "REJECTED" && (
+        <p className="text-[0.8rem] text-[var(--accent-gold)] mb-4">
+          Votre demande pour {latest.player.pseudo} a été refusée
+          {latest.reviewNote ? ` : « ${latest.reviewNote} »` : "."}
+        </p>
+      )}
+      <div className="max-w-[460px]">
+        <PlayerClaimPicker
+          selected={selected}
+          onSelect={setSelected}
+          message={message}
+          onMessageChange={setMessage}
+        />
+        {selected && (
+          <button
+            onClick={submit}
+            disabled={sending}
+            className="mt-4 px-5 py-2 rounded-lg border-none font-semibold text-sm cursor-pointer bg-[var(--accent-green)] text-black hover:opacity-90 disabled:opacity-50 transition-opacity"
+          >
+            {sending ? "Envoi…" : `Revendiquer ${selected.pseudo}`}
+          </button>
         )}
       </div>
     </div>

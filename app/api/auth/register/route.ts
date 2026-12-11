@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       return tooManyRequests();
     }
 
-    const { email, username, password } = await parseBody(request, registerSchema);
+    const { email, username, password, player } = await parseBody(request, registerSchema);
 
     const existing = await db.user.findFirst({
       where: { OR: [{ email }, { username }] },
@@ -22,9 +22,47 @@ export async function POST(request: NextRequest) {
       return badRequest("Email ou pseudo déjà utilisé");
     }
 
-    const user = await db.user.create({
-      data: { email, username, passwordHash: await hashPassword(password) },
-      select: { id: true, email: true, username: true, role: true, createdAt: true },
+    if (player?.mode === "claim") {
+      const target = await db.player.findUnique({
+        where: { id: player.playerId },
+        select: { userId: true },
+      });
+      if (!target) return badRequest("Joueur introuvable");
+      if (target.userId) return badRequest("Ce joueur est déjà rattaché à un compte");
+    }
+
+    if (player?.mode === "new") {
+      // Le pseudo ne doit pas déjà désigner un joueur (pseudo principal ou alias)
+      const taken = await db.player.findFirst({
+        where: {
+          OR: [
+            { pseudo: { equals: username, mode: "insensitive" } },
+            { aliases: { some: { pseudo: { equals: username, mode: "insensitive" } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (taken) {
+        return badRequest("Ce pseudo appartient déjà à un joueur : revendiquez-le plutôt que d'en créer un nouveau.");
+      }
+    }
+
+    const passwordHash = await hashPassword(password);
+    const user = await db.$transaction(async (tx) => {
+      const u = await tx.user.create({
+        data: { email, username, passwordHash },
+        select: { id: true, email: true, username: true, role: true, createdAt: true },
+      });
+      if (player?.mode === "claim") {
+        await tx.playerClaim.create({
+          data: { userId: u.id, playerId: player.playerId, message: player.message || null },
+        });
+      } else if (player?.mode === "new") {
+        await tx.player.create({
+          data: { pseudo: username, userId: u.id, city: player.city || null },
+        });
+      }
+      return u;
     });
 
     const token = await issueEmailVerificationToken(user.id);

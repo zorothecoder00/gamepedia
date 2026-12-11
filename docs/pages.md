@@ -115,8 +115,8 @@ Liste de tous les jeux disponibles sur la plateforme.
 - Lien "Mot de passe oublié"
 
 ### `/auth/register` — Inscription
-- Formulaire : email, username, mot de passe
-- Lien pour créer un profil joueur après inscription
+- Étape 1 : email, nom d'utilisateur, mot de passe + confirmation (bouton afficher/masquer)
+- Étape 2 — profil joueur : « J'ai déjà joué » (recherche d'un joueur existant → demande validée par un admin sur `/admin/player-claims`), « Nouveau joueur » (crée le joueur, pseudo = nom d'utilisateur) ou « Visiteur »
 
 ### `/auth/reset-password` — Réinitialisation du mot de passe
 ### `/auth/verify-email` — Vérification de l'email

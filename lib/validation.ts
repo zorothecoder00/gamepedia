@@ -20,6 +20,31 @@ export const registerSchema = z.object({
   email: z.string().email(),
   username: z.string().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/, "Lettres, chiffres et underscore uniquement"),
   password: z.string().min(8, "8 caractères minimum"),
+  // Profil joueur : revendiquer un joueur existant (validé par un admin),
+  // en créer un nouveau (pseudo = username), ou rien (simple visiteur).
+  player: z
+    .discriminatedUnion("mode", [
+      z.object({
+        mode: z.literal("claim"),
+        playerId: z.string().min(1),
+        message: z.string().trim().max(300).optional(),
+      }),
+      z.object({
+        mode: z.literal("new"),
+        city: z.string().trim().max(60).optional(),
+      }),
+    ])
+    .optional(),
+});
+
+export const playerClaimCreateSchema = z.object({
+  playerId: z.string().min(1),
+  message: z.string().trim().max(300).optional(),
+});
+
+export const playerClaimReviewSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(300).optional(),
 });
 
 export const loginSchema = z.object({

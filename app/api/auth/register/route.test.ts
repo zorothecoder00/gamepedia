@@ -6,6 +6,15 @@ const dbMock = {
     findFirst: vi.fn(),
     create: vi.fn(),
   },
+  player: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  },
+  playerClaim: {
+    create: vi.fn(),
+  },
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(dbMock)),
 };
 
 vi.mock("@/lib/prisma", () => ({ db: dbMock }));
@@ -59,6 +68,61 @@ describe("POST /api/auth/register", () => {
       validBody.email,
       expect.stringContaining("/auth/verify-email/confirm?token=raw-token-abc"),
     );
+  });
+
+  it("sans profil joueur, ne crée ni joueur ni demande", async () => {
+    await POST(makeRequest("http://localhost/api/auth/register", validBody));
+    expect(dbMock.player.create).not.toHaveBeenCalled();
+    expect(dbMock.playerClaim.create).not.toHaveBeenCalled();
+  });
+
+  it("mode claim : crée une demande en attente pour un joueur libre", async () => {
+    dbMock.player.findUnique.mockResolvedValue({ userId: null });
+    const res = await POST(makeRequest("http://localhost/api/auth/register", {
+      ...validBody, player: { mode: "claim", playerId: "p1", message: "c'est moi" },
+    }));
+    expect(res.status).toBe(201);
+    expect(dbMock.playerClaim.create).toHaveBeenCalledWith({
+      data: { userId: "u1", playerId: "p1", message: "c'est moi" },
+    });
+    expect(dbMock.player.create).not.toHaveBeenCalled();
+  });
+
+  it("mode claim : refuse un joueur déjà rattaché à un compte", async () => {
+    dbMock.player.findUnique.mockResolvedValue({ userId: "autre" });
+    const res = await POST(makeRequest("http://localhost/api/auth/register", {
+      ...validBody, player: { mode: "claim", playerId: "p1" },
+    }));
+    expect(res.status).toBe(400);
+    expect(dbMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it("mode claim : refuse un joueur inexistant", async () => {
+    dbMock.player.findUnique.mockResolvedValue(null);
+    const res = await POST(makeRequest("http://localhost/api/auth/register", {
+      ...validBody, player: { mode: "claim", playerId: "nope" },
+    }));
+    expect(res.status).toBe(400);
+  });
+
+  it("mode new : crée le joueur avec le username comme pseudo", async () => {
+    dbMock.player.findFirst.mockResolvedValue(null);
+    const res = await POST(makeRequest("http://localhost/api/auth/register", {
+      ...validBody, player: { mode: "new", city: "Kara" },
+    }));
+    expect(res.status).toBe(201);
+    expect(dbMock.player.create).toHaveBeenCalledWith({
+      data: { pseudo: validBody.username, userId: "u1", city: "Kara" },
+    });
+  });
+
+  it("mode new : refuse un pseudo déjà porté par un joueur (ou alias)", async () => {
+    dbMock.player.findFirst.mockResolvedValue({ id: "p1" });
+    const res = await POST(makeRequest("http://localhost/api/auth/register", {
+      ...validBody, player: { mode: "new" },
+    }));
+    expect(res.status).toBe(400);
+    expect(dbMock.user.create).not.toHaveBeenCalled();
   });
 
   it("l'inscription réussit même si l'envoi de l'email échoue", async () => {

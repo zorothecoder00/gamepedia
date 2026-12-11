@@ -48,6 +48,7 @@ const KPI_CONFIG = [
 
 const ADMIN_SECTIONS = [
   { href: "/admin/players",     label: "Joueurs",           description: "Vérifier, suspendre, supprimer",        icon: "👤", countKey: "players"     as const },
+  { href: "/admin/player-claims", label: "Revendications",  description: "Rattacher un compte à un joueur",       icon: "🪪", countKey: null },
   { href: "/admin/tournaments", label: "Tournois",          description: "Créer, modifier, gérer les inscriptions", icon: "🏆", countKey: "tournaments" as const },
   { href: "/admin/teams",       label: "Équipes",           description: "Valider, modifier, désactiver",          icon: "🛡️", countKey: "teams"       as const },
   { href: "/admin/games",       label: "Jeux",              description: "Ajouter, activer/désactiver",            icon: "🎮", countKey: "games"       as const },

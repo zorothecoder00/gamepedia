@@ -183,6 +183,8 @@ model User {
   suspensionsGiven        Suspension[]             @relation("SuspendedBy")
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
+  playerClaims            PlayerClaim[]            @relation("ClaimRequester")
+  playerClaimsReviewed    PlayerClaim[]            @relation("ClaimReviewer")
 
   @@map("users")
 }
@@ -259,7 +261,8 @@ model Player {
 
   // Relations
   aliases               PlayerAlias[]
-  gameProfiles          PlayerGameProfile[]
+  claims                PlayerClaim[]
+  gameProfiles         PlayerGameProfile[]
   teamMemberships       TeamMember[]
   matchPerformances     PlayerMatchPerformance[]
   rankingEntries        RankingEntry[]
@@ -382,6 +385,36 @@ model PlayerAlias {
 
   @@index([playerId])
   @@map("player_aliases")
+}
+
+enum PlayerClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Demande d'un compte pour se rattacher à un joueur existant (ex. importé
+/// de Challonge). Validée par un admin, qui renseigne alors Player.userId.
+model PlayerClaim {
+  id       String            @id @default(cuid())
+  userId   String
+  user     User              @relation("ClaimRequester", fields: [userId], references: [id], onDelete: Cascade)
+  playerId String
+  player   Player            @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  status   PlayerClaimStatus @default(PENDING)
+  message  String? // Précision libre du demandeur (ex. "j'ai joué sous ce pseudo à LTES")
+
+  reviewedById String?
+  reviewedBy   User?     @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([playerId])
+  @@index([userId])
+  @@map("player_claims")
 }
 
 model TeamMember {

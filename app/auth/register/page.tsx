@@ -2,9 +2,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useMutation } from "@/hooks/useMutation";
+import PlayerClaimPicker, { type ClaimCandidate } from "@/app/components/PlayerClaimPicker";
 
 const cities = ["Lomé", "Kara", "Sokodé", "Atakpamé", "Dapaong", "Tsévié", "Kpalimé", "Autre"];
+
+type PlayerMode = "claim" | "new" | "none";
+
+const MODES: { value: PlayerMode; label: string; description: string }[] = [
+  { value: "claim", label: "J'ai déjà joué", description: "Je retrouve mon profil existant" },
+  { value: "new", label: "Nouveau joueur", description: "Je crée mon profil" },
+  { value: "none", label: "Visiteur", description: "Pas de profil joueur" },
+];
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -12,13 +22,36 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     email: "", username: "", password: "", confirmPassword: "", city: "", acceptTerms: false,
   });
+  const [mode, setMode] = useState<PlayerMode>("new");
+  const [claimed, setClaimed] = useState<ClaimCandidate | null>(null);
+  const [claimMessage, setClaimMessage] = useState("");
   const { mutate, loading } = useMutation("/api/auth/register");
 
   const update = (field: string, value: string | boolean) => setForm({ ...form, [field]: value });
 
+  const goToStep2 = () => {
+    if (form.password !== form.confirmPassword) {
+      toast.error("Les mots de passe ne correspondent pas.");
+      return;
+    }
+    setStep(2);
+  };
+
+  const canSubmit = form.acceptTerms && !loading && (mode !== "claim" || claimed !== null);
+
   const handleRegister = async () => {
-    const result = await mutate({ email: form.email, username: form.username, password: form.password });
-    if (result) router.push(`/auth/verify-email?email=${encodeURIComponent(form.email)}`);
+    const player =
+      mode === "claim" && claimed
+        ? { mode, playerId: claimed.id, message: claimMessage.trim() || undefined }
+        : mode === "new"
+          ? { mode, city: form.city || undefined }
+          : undefined;
+    const result = await mutate({ email: form.email, username: form.username, password: form.password, player });
+    if (!result) return;
+    if (mode === "claim" && claimed) {
+      toast.success(`Demande envoyée : un admin va vérifier que vous êtes bien ${claimed.pseudo}.`);
+    }
+    router.push(`/auth/verify-email?email=${encodeURIComponent(form.email)}`);
   };
 
   return (
@@ -55,11 +88,11 @@ export default function RegisterPage() {
             <div className="flex flex-col gap-[1.125rem]">
               <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Informations de compte</h2>
               <FormField label="Adresse email" type="email" value={form.email} onChange={(v) => update("email", v)} placeholder="votre@email.com" />
-              <FormField label="Pseudo (nom affiché)" type="text" value={form.username} onChange={(v) => update("username", v)} placeholder="MonPseudo" hint="Sera visible publiquement" />
+              <FormField label="Nom d'utilisateur" type="text" value={form.username} onChange={(v) => update("username", v)} placeholder="MonPseudo" hint="Identifiant de votre compte. Si vous êtes un nouveau joueur, ce sera aussi votre pseudo public." />
               <FormField label="Mot de passe" type="password" value={form.password} onChange={(v) => update("password", v)} placeholder="Minimum 8 caractères" />
               <FormField label="Confirmer le mot de passe" type="password" value={form.confirmPassword} onChange={(v) => update("confirmPassword", v)} placeholder="Répétez le mot de passe" />
               <button
-                onClick={() => setStep(2)}
+                onClick={goToStep2}
                 className="w-full py-3 rounded-lg border-none font-bold text-[0.95rem] cursor-pointer mt-1 bg-[var(--accent-green)] text-black"
               >
                 Continuer →
@@ -69,19 +102,55 @@ export default function RegisterPage() {
 
           {step === 2 && (
             <div className="flex flex-col gap-[1.125rem]">
-              <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Profil joueur (optionnel)</h2>
+              <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Profil joueur</h2>
 
-              <div>
-                <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">Ville</label>
-                <select
-                  value={form.city}
-                  onChange={(e) => update("city", e.target.value)}
-                  className={`w-full bg-[var(--bg-primary)] border border-[var(--border)] rounded-lg px-3.5 py-2.5 text-[0.9rem] outline-none ${form.city ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}
-                >
-                  <option value="">Sélectionner votre ville</option>
-                  {cities.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+              <div className="grid grid-cols-3 gap-2">
+                {MODES.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() => setMode(m.value)}
+                    className={`rounded-lg border px-2 py-2.5 text-left cursor-pointer transition-colors ${mode === m.value ? "border-[var(--accent-green)] bg-[color-mix(in_srgb,var(--accent-green)_10%,transparent)]" : "border-[var(--border)] bg-[var(--bg-primary)]"}`}
+                  >
+                    <div className={`text-[0.82rem] font-semibold ${mode === m.value ? "text-[var(--accent-green)]" : "text-[var(--text-primary)]"}`}>{m.label}</div>
+                    <div className="text-[0.7rem] text-[var(--text-muted)] leading-snug mt-0.5">{m.description}</div>
+                  </button>
+                ))}
               </div>
+
+              {mode === "claim" && (
+                <PlayerClaimPicker
+                  autoFocus
+                  selected={claimed}
+                  onSelect={setClaimed}
+                  message={claimMessage}
+                  onMessageChange={setClaimMessage}
+                />
+              )}
+
+              {mode === "new" && (
+                <div>
+                  <p className="text-[0.8rem] text-[var(--text-secondary)] mb-3">
+                    Votre pseudo public sera <strong className="text-[var(--text-primary)]">{form.username || "…"}</strong>.
+                    Si vous avez déjà joué un tournoi, choisissez plutôt « J&apos;ai déjà joué » pour garder votre palmarès.
+                  </p>
+                  <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">Ville (optionnel)</label>
+                  <select
+                    value={form.city}
+                    onChange={(e) => update("city", e.target.value)}
+                    className={`w-full bg-[var(--bg-primary)] border border-[var(--border)] rounded-lg px-3.5 py-2.5 text-[0.9rem] outline-none ${form.city ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}
+                  >
+                    <option value="">Sélectionner votre ville</option>
+                    {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              )}
+
+              {mode === "none" && (
+                <p className="text-[0.8rem] text-[var(--text-secondary)]">
+                  Vous pourrez suivre les tournois et classements. Pour participer aux défis ou apparaître dans les classements, il faut un profil joueur.
+                </p>
+              )}
 
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
@@ -106,9 +175,9 @@ export default function RegisterPage() {
                   ← Retour
                 </button>
                 <button
-                  disabled={!form.acceptTerms || loading}
+                  disabled={!canSubmit}
                   onClick={handleRegister}
-                  className={`flex-[2] py-3 rounded-lg border-none font-bold text-[0.95rem] transition-opacity disabled:cursor-not-allowed ${form.acceptTerms && !loading ? "bg-[var(--accent-green)] text-black cursor-pointer" : "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed"}`}
+                  className={`flex-[2] py-3 rounded-lg border-none font-bold text-[0.95rem] transition-opacity disabled:cursor-not-allowed ${canSubmit ?"bg-[var(--accent-green)] text-black cursor-pointer" : "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed"}`}
                 >
                   {loading ? "Création..." : "Créer mon compte"}
                 </button>
@@ -132,16 +201,30 @@ function FormField({ label, type, value, onChange, placeholder, hint }: {
   label: string; type: string; value: string;
   onChange: (v: string) => void; placeholder: string; hint?: string;
 }) {
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
   return (
     <div>
       <label className="block text-sm font-medium text-[var(--text-secondary)] mb-1.5">{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full bg-[var(--bg-primary)] border border-[var(--border)] focus:border-[var(--accent-green)] rounded-lg text-[var(--text-primary)] px-3.5 py-2.5 text-[0.9rem] outline-none box-border"
-      />
+      <div className="relative">
+        <input
+          type={isPassword && visible ? "text" : type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={`w-full bg-[var(--bg-primary)] border border-[var(--border)] focus:border-[var(--accent-green)] rounded-lg text-[var(--text-primary)] pl-3.5 ${isPassword ? "pr-10" : "pr-3.5"} py-2.5 text-[0.9rem] outline-none box-border`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setVisible(!visible)}
+            aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+            className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-none text-[var(--text-muted)] cursor-pointer text-sm p-0"
+          >
+            {visible ? "🙈" : "👁️"}
+          </button>
+        )}
+      </div>
       {hint && <p className="text-[0.75rem] text-[var(--text-muted)] mt-1">{hint}</p>}
     </div>
   );

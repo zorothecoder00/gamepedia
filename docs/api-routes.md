@@ -8,7 +8,10 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 
 | Méthode | Route | Description |
 |---------|-------|-------------|
-| `POST` | `/api/auth/register` | Créer un compte utilisateur |
+| `POST` | `/api/auth/register` | Créer un compte utilisateur ; `player` optionnel : `{ mode: "claim", playerId, message? }` (demande de rattachement à valider par un admin) ou `{ mode: "new", city? }` (crée un joueur, pseudo = username) |
+| `GET` | `/api/player-claims` | Mes demandes de rattachement à un joueur (auth) |
+| `POST` | `/api/player-claims` | `{ playerId, message? }` — revendiquer un joueur existant depuis `/profile` ; une seule demande en attente par compte (auth) |
+| `GET` | `/api/player-claims/candidates?q=` | Joueurs sans compte dont le pseudo, un alias ou le nom correspond (autocomplétion de l'inscription) |
 | `POST` | `/api/auth/login` | Connexion — pose le cookie de session `gp_session` (httpOnly) |
 | `POST` | `/api/auth/logout` | Déconnexion — efface le cookie de session |
 | `GET` | `/api/auth/me` | Récupérer le profil de l'utilisateur connecté |
@@ -195,6 +198,8 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 | `POST` | `/api/admin/payment-accounts` | Créer un compte de réception (staff) |
 | `GET` | `/api/admin/disputes` | Lister les litiges de wagers (staff) |
 | `POST` | `/api/admin/disputes/[id]/resolve` | Trancher un litige de wager (staff) |
+| `GET` | `/api/admin/player-claims?status=` | Demandes de rattachement compte ↔ joueur (`PENDING` par défaut) (staff) |
+| `POST` | `/api/admin/player-claims/[id]` | `{ action: "approve" \| "reject", note? }` — approuver rattache le compte au joueur, le marque vérifié et refuse les demandes concurrentes (staff) |
 
 Toutes les routes `/api/admin/*` sont également protégées en amont par `proxy.ts` (redirection/401 avant même d'atteindre le handler).
 
