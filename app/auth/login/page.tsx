@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useMutation } from "@/hooks/useMutation";
 
@@ -18,7 +18,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [form, setForm] = useState({ email: "", password: "", remember: false });
   const [showPassword, setShowPassword] = useState(false);
@@ -33,7 +32,10 @@ function LoginForm() {
   const handleSubmit = async () => {
     const result = await mutate({ email: form.email, password: form.password });
     if (result) {
-      router.push("/profile");
+      // Rechargement complet : la Navbar (dans le layout, jamais démontée)
+      // ne lit la session qu'au montage ; une navigation client la laisserait
+      // en état « déconnecté » (pas de bouton Admin, etc.).
+      window.location.assign("/profile");
     }
   };
 
