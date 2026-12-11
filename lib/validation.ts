@@ -240,6 +240,7 @@ export const tournamentCreateSchema = z.object({
   banner: z.string().max(500).optional().nullable(),
   streamUrl: z.string().max(500).optional().nullable(),
   vodUrl: z.string().max(500).optional().nullable(),
+  challongeUrl: z.string().url().max(500).optional().nullable(),
   organizerName: z.string().max(160).optional().nullable(),
   organizerLogo: z.string().max(500).optional().nullable(),
   sponsors: z.array(z.record(z.string(), z.unknown())).optional(),

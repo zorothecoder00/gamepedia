@@ -202,6 +202,7 @@ function AddTournamentForm({ onAdded }: { onAdded: () => void }) {
   const [tier, setTier] = useState("C");
   const [startDate, setStartDate] = useState("");
   const [location, setLocation] = useState("");
+  const [challongeUrl, setChallongeUrl] = useState("");
   const create = useMutation("/api/tournaments", "POST");
 
   const submit = async () => {
@@ -217,6 +218,7 @@ function AddTournamentForm({ onAdded }: { onAdded: () => void }) {
       tier,
       startDate: new Date(startDate).toISOString(),
       location: location.trim() || undefined,
+      challongeUrl: challongeUrl.trim() || undefined,
     });
     if (!r) return;
 
@@ -235,6 +237,7 @@ function AddTournamentForm({ onAdded }: { onAdded: () => void }) {
     setGameId("");
     setStartDate("");
     setLocation("");
+    setChallongeUrl("");
     onAdded();
   };
 
@@ -292,6 +295,10 @@ function AddTournamentForm({ onAdded }: { onAdded: () => void }) {
         <label className="flex flex-col gap-1 text-[0.7rem] text-[var(--text-muted)]">
           Lieu
           <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lomé, Togo" className={`${field} w-36`} />
+        </label>
+        <label className="flex flex-col gap-1 text-[0.7rem] text-[var(--text-muted)]">
+          Lien Challonge
+          <input type="url" value={challongeUrl} onChange={(e) => setChallongeUrl(e.target.value)} placeholder="https://challonge.com/..." className={`${field} w-56`} />
         </label>
         <button
           onClick={submit}

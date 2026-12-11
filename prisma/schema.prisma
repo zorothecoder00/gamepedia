@@ -425,10 +425,11 @@ model Tournament {
   status TournamentStatus @default(UPCOMING)
 
   // Médias
-  logo      String?
-  banner    String?
-  streamUrl String? // Lien de diffusion en direct
-  vodUrl    String? // VOD du tournoi
+  logo         String?
+  banner       String?
+  streamUrl    String? // Lien de diffusion en direct
+  vodUrl       String? // VOD du tournoi
+  challongeUrl String? // Lien du bracket Challonge
 
   // Organisation
   organizerName String?

@@ -38,7 +38,7 @@ interface Tournament {
   prizePool?: number; currency?: string;
   prizeDistribution?: Record<string, number>;
   description?: string; rules?: string;
-  organizerName?: string; streamUrl?: string;
+  organizerName?: string; streamUrl?: string; challongeUrl?: string;
   games: { game: { name: string; slug: string } }[];
   participants: Participant[];
   _count: { participants: number };
@@ -199,6 +199,14 @@ export default function TournamentPage({ params }: { params: { slug: string } })
                   tournament.venue && { label: "Lieu", value: tournament.venue },
                   tournament.organizerName && { label: "Organisateur", value: tournament.organizerName },
                   tournament.streamUrl && { label: "Stream", value: "Voir le stream →" },
+                  tournament.challongeUrl && {
+                    label: "Bracket",
+                    value: (
+                      <a href={tournament.challongeUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--accent-green)] no-underline hover:underline">
+                        Voir sur Challonge →
+                      </a>
+                    ),
+                  },
                 ].filter(Boolean).map((item) => item && (
                   <div key={item.label} className="flex justify-between mb-2.5 pb-2.5 border-b border-[var(--border)]">
                     <span className="text-[0.82rem] text-[var(--text-muted)]">{item.label}</span>
