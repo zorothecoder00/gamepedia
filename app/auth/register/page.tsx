@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useMutation } from "@/hooks/useMutation";
-import PlayerClaimPicker, { type ClaimCandidate } from "@/app/components/PlayerClaimPicker";
+import PlayerClaimPicker, {
+  CandidateDetails,
+  useClaimCandidates,
+  type ClaimCandidate,
+} from "@/app/components/PlayerClaimPicker";
 
 const cities = ["Lomé", "Kara", "Sokodé", "Atakpamé", "Dapaong", "Tsévié", "Kpalimé", "Autre"];
 
@@ -26,8 +30,19 @@ export default function RegisterPage() {
   const [claimed, setClaimed] = useState<ClaimCandidate | null>(null);
   const [claimMessage, setClaimMessage] = useState("");
   const { mutate, loading } = useMutation("/api/auth/register");
+  // Dès l'étape 1 : le nom d'utilisateur saisi correspond-il à un joueur existant ?
+  const { results: matches } = useClaimCandidates(step === 1 && !claimed ? form.username : "");
 
-  const update = (field: string, value: string | boolean) => setForm({ ...form, [field]: value });
+  const claimFromStep1 = (c: ClaimCandidate) => {
+    setClaimed(c);
+    setMode("claim");
+  };
+  const cancelClaim = () => {
+    setClaimed(null);
+    setMode("new");
+  };
+
+  const update =(field: string, value: string | boolean) => setForm({ ...form, [field]: value });
 
   const goToStep2 = () => {
     if (form.password !== form.confirmPassword) {
@@ -89,6 +104,42 @@ export default function RegisterPage() {
               <h2 className="text-base font-semibold text-[var(--text-primary)] mb-1">Informations de compte</h2>
               <FormField label="Adresse email" type="email" value={form.email} onChange={(v) => update("email", v)} placeholder="votre@email.com" />
               <FormField label="Nom d'utilisateur" type="text" value={form.username} onChange={(v) => update("username", v)} placeholder="MonPseudo" hint="Identifiant de votre compte. Si vous êtes un nouveau joueur, ce sera aussi votre pseudo public." />
+              {claimed ? (
+                <div className="-mt-2 rounded-lg border border-[var(--accent-green)] bg-[color-mix(in_srgb,var(--accent-green)_8%,transparent)] px-3.5 py-3 flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[0.82rem] text-[var(--text-primary)]">
+                      ✓ Vous serez rattaché au joueur <strong>{claimed.pseudo}</strong>
+                    </div>
+                    <div className="text-[0.72rem] text-[var(--text-muted)] mt-0.5">Après vérification par un admin.</div>
+                  </div>
+                  <button type="button" onClick={cancelClaim} className="text-[0.78rem] text-[var(--accent-blue)] bg-transparent border-none cursor-pointer p-0 hover:underline shrink-0">
+                    Ce n&apos;est pas moi
+                  </button>
+                </div>
+              ) : matches.length > 0 && (
+                <div className="-mt-2 rounded-lg border border-[var(--accent-gold)] bg-[color-mix(in_srgb,var(--accent-gold)_6%,transparent)] px-3.5 py-3">
+                  <div className="text-[0.8rem] text-[var(--text-primary)] mb-2">
+                    Ce pseudo correspond à {matches.length > 1 ? "des joueurs déjà enregistrés" : "un joueur déjà enregistré"}. C&apos;est vous ?
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {matches.slice(0, 3).map((c) => (
+                      <div key={c.id} className="flex items-center justify-between gap-3 rounded-md bg-[var(--bg-primary)] border border-[var(--border)] px-3 py-2">
+                        <div className="min-w-0">
+                          <div className="text-[0.85rem] font-semibold text-[var(--text-primary)]">{c.pseudo}</div>
+                          <CandidateDetails candidate={c} />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => claimFromStep1(c)}
+                          className="shrink-0 px-3 py-1.5 rounded-md border-none text-[0.78rem] font-semibold cursor-pointer bg-[var(--accent-green)] text-black hover:opacity-90"
+                        >
+                          C&apos;est moi
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <FormField label="Mot de passe" type="password" value={form.password} onChange={(v) => update("password", v)} placeholder="Minimum 8 caractères" />
               <FormField label="Confirmer le mot de passe" type="password" value={form.confirmPassword} onChange={(v) => update("confirmPassword", v)} placeholder="Répétez le mot de passe" />
               <button
@@ -121,6 +172,7 @@ export default function RegisterPage() {
               {mode === "claim" && (
                 <PlayerClaimPicker
                   autoFocus
+                  initialQuery={form.username}
                   selected={claimed}
                   onSelect={setClaimed}
                   message={claimMessage}

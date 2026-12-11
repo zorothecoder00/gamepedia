@@ -11,17 +11,10 @@ export interface ClaimCandidate {
 }
 
 /**
- * Recherche d'un joueur existant (pseudo, alias ou nom) puis sélection,
- * avec un message optionnel pour l'admin. Utilisé à l'inscription et sur /profile.
+ * Joueurs sans compte correspondant à `query` (pseudo, alias ou nom),
+ * recherchés avec un léger délai pendant la frappe.
  */
-export default function PlayerClaimPicker({ selected, onSelect, message, onMessageChange, autoFocus = false }: {
-  selected: ClaimCandidate | null;
-  onSelect: (c: ClaimCandidate | null) => void;
-  message: string;
-  onMessageChange: (v: string) => void;
-  autoFocus?: boolean;
-}) {
-  const [query, setQuery] = useState("");
+export function useClaimCandidates(query: string) {
   const [results, setResults] = useState<ClaimCandidate[]>([]);
   const [searching, setSearching] = useState(false);
 
@@ -49,6 +42,24 @@ export default function PlayerClaimPicker({ selected, onSelect, message, onMessa
       controller.abort();
     };
   }, [query]);
+
+  return { results, searching };
+}
+
+/**
+ * Recherche d'un joueur existant (pseudo, alias ou nom) puis sélection,
+ * avec un message optionnel pour l'admin. Utilisé à l'inscription et sur /profile.
+ */
+export default function PlayerClaimPicker({ selected, onSelect, message, onMessageChange, autoFocus = false, initialQuery = "" }: {
+  selected: ClaimCandidate | null;
+  onSelect: (c: ClaimCandidate | null) => void;
+  message: string;
+  onMessageChange: (v: string) => void;
+  autoFocus?: boolean;
+  initialQuery?: string;
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const { results, searching } = useClaimCandidates(query);
 
   if (selected) {
     return (
@@ -135,7 +146,7 @@ function distinctAliases(main: string, aliases: { pseudo: string }[]) {
     .filter((p) => !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
 }
 
-function CandidateDetails({ candidate }: { candidate: ClaimCandidate }) {
+export function CandidateDetails({ candidate }: { candidate: ClaimCandidate }) {
   const otherAliases = distinctAliases(candidate.pseudo, candidate.aliases);
   if (!candidate.name && otherAliases.length === 0) return null;
   return (
