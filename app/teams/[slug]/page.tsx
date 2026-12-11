@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import TierBadge from "../../components/TierBadge";
@@ -40,9 +40,9 @@ function StatBubble({ label, value, color }: { label: string; value: string | nu
 
 const placementIcon = (p?: number) => p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p ? `#${p}` : "—";
 
-export default function TeamPage({ params }: { params: { slug: string } }) {
+export default function TeamPage({ params }: { params: Promise<{ slug: string }> }) {
   const [activeTab, setActiveTab] = useState(0);
-  const { slug } = params;
+  const { slug } = use(params);
 
   const { data: team, loading: loadingTeam } = useApi<Team>(`/api/teams/${slug}`);
   const { data: stats } = useApi<TeamStats>(`/api/teams/${slug}/stats`);
@@ -158,7 +158,7 @@ export default function TeamPage({ params }: { params: { slug: string } }) {
             <h2 className="font-bold text-[1.1rem] text-[var(--text-primary)] mb-5">Roster actuel — {team._count.members} membres</h2>
             <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
               {team.members.map((member) => (
-                <Link key={member.player.pseudo} href={`/players/${member.player.pseudo}`} className="no-underline">
+                <Link key={member.player.pseudo} href={`/players/${encodeURIComponent(member.player.pseudo)}`} className="no-underline">
                   <div
                     className="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl px-5 py-4 flex items-center gap-3.5 transition-colors hover:border-[var(--border-bright)]"
                     onMouseEnter={(e) => ((e.currentTarget as HTMLDivElement).style.borderColor = color)}

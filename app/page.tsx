@@ -458,7 +458,7 @@ function RankingsSection({ rankings }: { rankings: GameRanking[] }) {
                   {r.top.map((p, i) => (
                     <Link
                       key={p.pseudo}
-                      href={`/players/${p.pseudo}`}
+                      href={`/players/${encodeURIComponent(p.pseudo)}`}
                       className={`flex items-center gap-4 px-5 py-3.5 hover:bg-white/[0.02] transition-colors ${i < r.top.length - 1 ? "border-b border-[var(--border)]" : ""}`}
                     >
                       <span

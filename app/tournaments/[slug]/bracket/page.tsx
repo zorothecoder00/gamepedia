@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, use } from "react";
 import { useApi } from "@/hooks/useApi";
 
 const BRACKET_REFRESH_MS = 25_000;
@@ -55,8 +55,8 @@ function Slot({ p }: { p?: MatchParticipant }) {
   );
 }
 
-export default function BracketFullscreenPage({ params }: { params: { slug: string } }) {
-  const { slug } = params;
+export default function BracketFullscreenPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
   const { data: tournament } = useApi<Tournament>(`/api/tournaments/${slug}`);
   const { data: stages, loading, refetch } = useApi<Stage[]>(`/api/tournaments/${slug}/bracket`);
 

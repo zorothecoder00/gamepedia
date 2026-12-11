@@ -16,7 +16,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
         stages: { orderBy: { stageNumber: "asc" } },
         participants: {
           include: {
-            player: { select: { pseudo: true, city: true } },
+            player: { select: { pseudo: true, name: true, city: true } },
             team: { select: { name: true, tag: true, slug: true } },
           },
         },

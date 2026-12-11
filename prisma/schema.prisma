@@ -223,7 +223,8 @@ model Player {
   user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   // Identité
-  pseudo    String    @unique
+  name      String? // Nom réel du joueur (identité de référence, un joueur peut avoir plusieurs pseudos)
+  pseudo    String    @unique // Pseudo principal (utilisé dans l'URL)
   firstName String?
   lastName  String?
   birthDate DateTime?
@@ -257,6 +258,7 @@ model Player {
   updatedAt DateTime @updatedAt
 
   // Relations
+  aliases               PlayerAlias[]
   gameProfiles          PlayerGameProfile[]
   teamMemberships       TeamMember[]
   matchPerformances     PlayerMatchPerformance[]
@@ -370,6 +372,18 @@ model Team {
   @@map("teams")
 }
 
+/// Pseudos d'un joueur (un même joueur peut changer de pseudo d'un tournoi à l'autre)
+model PlayerAlias {
+  id        String   @id @default(cuid())
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  pseudo    String   @unique // Tel qu'affiché (ex. "Le Kokou")
+  createdAt DateTime @default(now())
+
+  @@index([playerId])
+  @@map("player_aliases")
+}
+
 model TeamMember {
   id       String @id @default(cuid())
   teamId   String
@@ -470,6 +484,9 @@ model TournamentParticipant {
   team     Team?   @relation("TeamParticipant", fields: [teamId], references: [id])
   playerId String?
   player   Player? @relation("SoloParticipant", fields: [playerId], references: [id])
+
+  // Pseudo exact utilisé dans ce tournoi (le joueur peut en changer)
+  pseudoUsed String?
 
   // Résultat final
   finalPlacement Int? // 1er, 2ème, 3ème...

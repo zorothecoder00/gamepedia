@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,8 +48,8 @@ function SummaryStat({ label, value }: { label: string; value: string | number }
   );
 }
 
-export default function SeasonRankingPage({ params }: { params: { gameSlug: string; seasonId: string } }) {
-  const { gameSlug, seasonId } = params;
+export default function SeasonRankingPage({ params }: { params: Promise<{ gameSlug: string; seasonId: string }> }) {
+  const { gameSlug, seasonId } = use(params);
   const router = useRouter();
   const [page, setPage] = useState(1);
 

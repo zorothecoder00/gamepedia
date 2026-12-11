@@ -10,9 +10,12 @@ export async function GET(_request: NextRequest, { params }: Params) {
   try {
     const { pseudo } = await params;
 
-    const player = await db.player.findUnique({
-      where: { pseudo },
+    // Un joueur est retrouvable par son pseudo principal ou par l'un de ses alias
+    const alias = await db.playerAlias.findUnique({ where: { pseudo }, select: { playerId: true } });
+    const player = await db.player.findFirst({
+      where: alias ? { id: alias.playerId } : { pseudo },
       include: {
+        aliases: { select: { pseudo: true }, orderBy: { createdAt: "asc" } },
         user: { select: { email: true, role: true } },
         gameProfiles: { include: { game: true } },
         teamMemberships: {

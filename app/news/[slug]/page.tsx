@@ -1,4 +1,5 @@
 "use client";
+import { use } from "react";
 import Link from "next/link";
 import GameTag from "../../components/GameTag";
 import MarkdownContent from "../../components/MarkdownContent";
@@ -16,8 +17,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   Annonce: "var(--tier-s)", Portrait: "var(--tier-a)", Actualité: "var(--text-muted)",
 };
 
-export default function ArticlePage({ params }: { params: { slug: string } }) {
-  const { slug } = params;
+export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
   const { data: article, loading } = useApi<Article>(`/api/articles/${slug}`);
 
   if (loading) {

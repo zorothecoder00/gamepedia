@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useApi } from "@/hooks/useApi";
@@ -40,8 +40,8 @@ function MovementBadge({ current, prev }: { current: number; prev?: number }) {
   );
 }
 
-export default function GameRankingPage({ params }: { params: { gameSlug: string } }) {
-  const { gameSlug } = params;
+export default function GameRankingPage({ params }: { params: Promise<{ gameSlug: string }> }) {
+  const { gameSlug } = use(params);
   const [seasonId, setSeasonId] = useState<string>("");
   const [page, setPage] = useState(1);
 

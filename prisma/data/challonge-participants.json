@@ -1,0 +1,697 @@
+{
+  "bgals4-fc25": [
+    {
+      "pseudo": "Andy",
+      "seed": 1,
+      "placement": 3
+    },
+    {
+      "pseudo": "Le Kokou",
+      "seed": 1,
+      "placement": 5
+    },
+    {
+      "pseudo": "Tao Pai Pai",
+      "seed": 1,
+      "placement": 2
+    },
+    {
+      "pseudo": "the MHP",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "Godswill",
+      "seed": 2,
+      "placement": 9
+    },
+    {
+      "pseudo": "Roronoa Zoro",
+      "seed": 2,
+      "placement": 1
+    },
+    {
+      "pseudo": "Le prince arabe",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Synckro",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "TheKingSlayer",
+      "seed": 3,
+      "placement": 9
+    },
+    {
+      "pseudo": "Dickxa",
+      "seed": 3,
+      "placement": 9
+    },
+    {
+      "pseudo": "Godwin",
+      "seed": 3,
+      "placement": 5
+    },
+    {
+      "pseudo": "Képhas",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "Matthieu Kouyara",
+      "seed": 4,
+      "placement": 9
+    },
+    {
+      "pseudo": "Chonchira",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "WawaTG",
+      "seed": 4,
+      "placement": 3
+    },
+    {
+      "pseudo": "Ely Hunter",
+      "seed": 4,
+      "placement": null
+    },
+    {
+      "pseudo": "Fawzane",
+      "seed": 5,
+      "placement": 5
+    },
+    {
+      "pseudo": "Takiru",
+      "seed": 5,
+      "placement": null
+    }
+  ],
+  "championnat-des-clubs-ftes-fc25": [
+    {
+      "pseudo": "ItswawaTg",
+      "seed": 1,
+      "placement": 13
+    },
+    {
+      "pseudo": "Thuneur",
+      "seed": 2,
+      "placement": 13
+    },
+    {
+      "pseudo": "Xdirty",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "theGoalpoacher",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "Madinho",
+      "seed": 5,
+      "placement": null
+    },
+    {
+      "pseudo": "Victor_Melo",
+      "seed": 6,
+      "placement": null
+    },
+    {
+      "pseudo": "Danny",
+      "seed": 7,
+      "placement": 1
+    },
+    {
+      "pseudo": "Marchandblanc",
+      "seed": 8,
+      "placement": 9
+    },
+    {
+      "pseudo": "Ryukslaye",
+      "seed": 9,
+      "placement": null
+    },
+    {
+      "pseudo": "D.U09",
+      "seed": 10,
+      "placement": null
+    },
+    {
+      "pseudo": "Da Kylgod",
+      "seed": 11,
+      "placement": 13
+    },
+    {
+      "pseudo": "Pirlino",
+      "seed": 12,
+      "placement": null
+    },
+    {
+      "pseudo": "Duplex",
+      "seed": 13,
+      "placement": null
+    },
+    {
+      "pseudo": "Chonchira",
+      "seed": 14,
+      "placement": 7
+    },
+    {
+      "pseudo": "Takiru",
+      "seed": 15,
+      "placement": 13
+    },
+    {
+      "pseudo": "Jfiewh",
+      "seed": 16,
+      "placement": null
+    },
+    {
+      "pseudo": "Le Kokou",
+      "seed": 17,
+      "placement": 3
+    },
+    {
+      "pseudo": "Darkvirus",
+      "seed": 18,
+      "placement": 9
+    },
+    {
+      "pseudo": "Sadick",
+      "seed": 19,
+      "placement": 9
+    },
+    {
+      "pseudo": "Jokero",
+      "seed": 20,
+      "placement": null
+    },
+    {
+      "pseudo": "Festus",
+      "seed": 21,
+      "placement": null
+    },
+    {
+      "pseudo": "Chidi power",
+      "seed": 22,
+      "placement": null
+    },
+    {
+      "pseudo": "John Wick",
+      "seed": 23,
+      "placement": 2
+    },
+    {
+      "pseudo": "Le Génie",
+      "seed": 24,
+      "placement": null
+    },
+    {
+      "pseudo": "Synckro",
+      "seed": 25,
+      "placement": null
+    },
+    {
+      "pseudo": "Lobo",
+      "seed": 26,
+      "placement": 7
+    },
+    {
+      "pseudo": "Jordy10",
+      "seed": 27,
+      "placement": 5
+    },
+    {
+      "pseudo": "Wolf",
+      "seed": 28,
+      "placement": 9
+    },
+    {
+      "pseudo": "Okarun",
+      "seed": 29,
+      "placement": null
+    },
+    {
+      "pseudo": "Roronoa Zoro",
+      "seed": 30,
+      "placement": 4
+    }
+  ],
+  "exhibition-fc-26": [
+    {
+      "pseudo": "Bescaredofme",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "RMK",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "The GP",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "Khaos",
+      "seed": 4,
+      "placement": null
+    },
+    {
+      "pseudo": "Moignon",
+      "seed": 5,
+      "placement": null
+    },
+    {
+      "pseudo": "05",
+      "seed": 6,
+      "placement": null
+    }
+  ],
+  "exhibition-playhub-fc-26": [
+    {
+      "pseudo": "KOKOU",
+      "seed": 1,
+      "placement": 2
+    },
+    {
+      "pseudo": "ZORO",
+      "seed": 1,
+      "placement": 1
+    },
+    {
+      "pseudo": "MANDJID",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "IAS",
+      "seed": 2,
+      "placement": 5
+    },
+    {
+      "pseudo": "AIZEN",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "GHOST",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "FAIZ",
+      "seed": 3,
+      "placement": 3
+    },
+    {
+      "pseudo": "OLAK",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "SYNCHRO",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "DANNY",
+      "seed": 4,
+      "placement": 3
+    },
+    {
+      "pseudo": "ANDY",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "FAWZANE",
+      "seed": 4,
+      "placement": null
+    }
+  ],
+  "fil-tournoi-samad-fc26": [
+    {
+      "pseudo": "BrightChico",
+      "seed": 1,
+      "placement": 7
+    },
+    {
+      "pseudo": "Chonchira",
+      "seed": 2,
+      "placement": 5
+    },
+    {
+      "pseudo": "Roronoa",
+      "seed": 3,
+      "placement": 2
+    },
+    {
+      "pseudo": "Danny",
+      "seed": 4,
+      "placement": 3
+    },
+    {
+      "pseudo": "Le Kokou",
+      "seed": 5,
+      "placement": 4
+    },
+    {
+      "pseudo": "Takiru",
+      "seed": 6,
+      "placement": 9
+    },
+    {
+      "pseudo": "Labile Chakour",
+      "seed": 7,
+      "placement": 5
+    },
+    {
+      "pseudo": "Godwin",
+      "seed": 8,
+      "placement": 7
+    },
+    {
+      "pseudo": "Ragewin",
+      "seed": 9,
+      "placement": 1
+    }
+  ],
+  "ltes-fc26": [
+    {
+      "pseudo": "Dickxa",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "Vlzdo",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "Le Kokou",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "Khaos",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "#R10",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Le Koro",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Playmaker10",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "Mozart",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "Marchandblanc",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "xX_GhostRasta_Xx",
+      "seed": 4,
+      "placement": null
+    },
+    {
+      "pseudo": "Joy boy",
+      "seed": 4,
+      "placement": null
+    }
+  ],
+  "qualifications-championnat-des-clubs-ftes-playhub-fc25": [
+    {
+      "pseudo": "Mozart",
+      "seed": 1,
+      "placement": 13
+    },
+    {
+      "pseudo": "CesarBoss43",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Abdi",
+      "seed": 3,
+      "placement": 9
+    },
+    {
+      "pseudo": "Faizoro",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "Micheal",
+      "seed": 5,
+      "placement": 13
+    },
+    {
+      "pseudo": "Aizen",
+      "seed": 6,
+      "placement": 9
+    },
+    {
+      "pseudo": "Olak",
+      "seed": 7,
+      "placement": 7
+    },
+    {
+      "pseudo": "Rashusa007",
+      "seed": 8,
+      "placement": null
+    },
+    {
+      "pseudo": "Madj939",
+      "seed": 9,
+      "placement": 9
+    },
+    {
+      "pseudo": "Mathieu",
+      "seed": 10,
+      "placement": 5
+    },
+    {
+      "pseudo": "Montana",
+      "seed": 11,
+      "placement": null
+    },
+    {
+      "pseudo": "Amdrtks",
+      "seed": 12,
+      "placement": 13
+    },
+    {
+      "pseudo": "Danny",
+      "seed": 13,
+      "placement": 1
+    },
+    {
+      "pseudo": "Sony",
+      "seed": 14,
+      "placement": 7
+    },
+    {
+      "pseudo": "Rider360",
+      "seed": 15,
+      "placement": null
+    },
+    {
+      "pseudo": "ZTk",
+      "seed": 16,
+      "placement": 4
+    },
+    {
+      "pseudo": "Chak07",
+      "seed": 17,
+      "placement": 13
+    },
+    {
+      "pseudo": "Chancelier",
+      "seed": 18,
+      "placement": 9
+    },
+    {
+      "pseudo": "Le Kokou",
+      "seed": 19,
+      "placement": 3
+    },
+    {
+      "pseudo": "Night Night",
+      "seed": 20,
+      "placement": null
+    },
+    {
+      "pseudo": "John Wick",
+      "seed": 21,
+      "placement": 2
+    }
+  ],
+  "sowe-africa-gameon-fc26": [
+    {
+      "pseudo": "kha05",
+      "seed": 1,
+      "placement": 4
+    },
+    {
+      "pseudo": "geoffrey",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "gardien de la revolution",
+      "seed": 2,
+      "placement": 7
+    },
+    {
+      "pseudo": "NON",
+      "seed": 2,
+      "placement": 5
+    },
+    {
+      "pseudo": "the goalpoacher",
+      "seed": 3,
+      "placement": 2
+    },
+    {
+      "pseudo": "dickxa",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "olevon",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "joy boy",
+      "seed": 4,
+      "placement": 7
+    },
+    {
+      "pseudo": "le kokou",
+      "seed": 5,
+      "placement": 1
+    },
+    {
+      "pseudo": "playmaker",
+      "seed": 5,
+      "placement": 3
+    }
+  ],
+  "tournoi-scripzgaming228-v1-fc-26": [
+    {
+      "pseudo": "KHAOS",
+      "seed": 1,
+      "placement": 1
+    },
+    {
+      "pseudo": "ICGREBORNS",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "OUKI",
+      "seed": 2,
+      "placement": 3
+    },
+    {
+      "pseudo": "CESAR",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Preacher Boy",
+      "seed": 3,
+      "placement": 2
+    },
+    {
+      "pseudo": "LABILE CHAKOUR",
+      "seed": 3,
+      "placement": null
+    },
+    {
+      "pseudo": "KPATRI",
+      "seed": 4,
+      "placement": 3
+    },
+    {
+      "pseudo": "IBROGANG",
+      "seed": 4,
+      "placement": null
+    },
+    {
+      "pseudo": "JORDY 10",
+      "seed": 5,
+      "placement": null
+    },
+    {
+      "pseudo": "LOBO",
+      "seed": 5,
+      "placement": null
+    }
+  ],
+  "tournoi-scripzgaming228-v2-fc-26": [
+    {
+      "pseudo": "Mozart",
+      "seed": 1,
+      "placement": null
+    },
+    {
+      "pseudo": "Cesar Tay",
+      "seed": 2,
+      "placement": null
+    },
+    {
+      "pseudo": "Bescaredofme",
+      "seed": 3,
+      "placement": 2
+    },
+    {
+      "pseudo": "Le Ripou",
+      "seed": 4,
+      "placement": null
+    },
+    {
+      "pseudo": "KHAOS",
+      "seed": 5,
+      "placement": 1
+    },
+    {
+      "pseudo": "Rmk10",
+      "seed": 6,
+      "placement": 3
+    },
+    {
+      "pseudo": "Samedi",
+      "seed": 7,
+      "placement": null
+    },
+    {
+      "pseudo": "Le Kôrô",
+      "seed": 8,
+      "placement": null
+    }
+  ]
+}

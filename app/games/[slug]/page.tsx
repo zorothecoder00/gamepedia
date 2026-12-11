@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
@@ -64,9 +64,9 @@ function Stat({ label, value, color }: { label: string; value: string | number; 
   );
 }
 
-export default function GamePage({ params }: { params: { slug: string } }) {
+export default function GamePage({ params }: { params: Promise<{ slug: string }> }) {
   const [activeTab, setActiveTab] = useState(0);
-  const { slug } = params;
+  const { slug } = use(params);
 
   const { data: game, loading: loadingGame }         = useApi<Game>(`/api/games/${slug}`);
   const { data: tournaments, loading: loadingTournaments } = useApi<Tournament[]>(`/api/games/${slug}/tournaments`);
@@ -286,7 +286,7 @@ export default function GamePage({ params }: { params: { slug: string } }) {
             ) : (
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
                 {players.map((p) => (
-                  <Link key={p.pseudo} href={`/players/${p.pseudo}`} className="no-underline">
+                  <Link key={p.pseudo} href={`/players/${encodeURIComponent(p.pseudo)}`} className="no-underline">
                     <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg p-4 flex items-center gap-3 hover:border-[var(--border-bright)] transition-colors">
                       <div
                         className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"

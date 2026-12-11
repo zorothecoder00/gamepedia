@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
 import { useApi } from "@/hooks/useApi";
@@ -8,7 +8,8 @@ const BRACKET_REFRESH_MS = 25_000;
 
 interface Participant {
   id: string; finalPlacement?: number; prizeWon?: number; seed?: number;
-  player?: { pseudo: string; city?: string };
+  pseudoUsed?: string | null;
+  player?: { pseudo: string; name?: string | null; city?: string };
   team?: { name: string; tag: string; slug: string };
 }
 
@@ -80,9 +81,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default function TournamentPage({ params }: { params: { slug: string } }) {
+export default function TournamentPage({ params }: { params: Promise<{ slug: string }> }) {
   const [activeTab, setActiveTab] = useState(0);
-  const { slug } = params;
+  const { slug } = use(params);
 
   const { data: tournament, loading } = useApi<Tournament>(`/api/tournaments/${slug}`);
   const { data: bracket, loading: loadingBracket, refetch: refetchBracket } = useApi<Stage[]>(
@@ -226,15 +227,23 @@ export default function TournamentPage({ params }: { params: { slug: string } })
             </h2>
             <div className="grid gap-3.5 [grid-template-columns:repeat(auto-fill,minmax(250px,1fr))]">
               {tournament.participants.map((p) => {
-                const name = p.team?.name ?? p.player?.pseudo ?? "—";
-                const tag = p.team?.tag ?? p.player?.pseudo?.slice(0, 3) ?? "—";
+                const name = p.team?.name ?? p.pseudoUsed ?? p.player?.pseudo ?? "—";
+                const tag = p.team?.tag ?? name.slice(0, 3);
+                const realName = p.player?.name && p.player.name !== name ? p.player.name : null;
                 return (
                   <div key={p.id} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg px-[1.125rem] py-4 flex items-center gap-3.5">
                     <div className="w-9 h-9 rounded-lg bg-[rgba(255,107,53,0.12)] flex items-center justify-center text-[var(--tier-s)] font-bold text-[0.7rem]">
                       {tag}
                     </div>
                     <div className="flex-1">
-                      <div className="font-semibold text-sm text-[var(--text-primary)]">{name}</div>
+                      {p.player ? (
+                        <Link href={`/players/${encodeURIComponent(p.player.pseudo)}`} className="font-semibold text-sm text-[var(--text-primary)] no-underline hover:underline">
+                          {name}
+                        </Link>
+                      ) : (
+                        <div className="font-semibold text-sm text-[var(--text-primary)]">{name}</div>
+                      )}
+                      {realName && <div className="text-[0.73rem] text-[var(--text-secondary)]">{realName}</div>}
                       {p.seed && <div className="text-[0.73rem] text-[var(--text-muted)]">Seed #{p.seed}</div>}
                     </div>
                     {p.finalPlacement && p.finalPlacement <= 3 && (
@@ -335,7 +344,7 @@ export default function TournamentPage({ params }: { params: { slug: string } })
               <div className="flex flex-col gap-3 max-w-[600px]">
                 {podium.map((p) => {
                   const podiumIcons: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉", 4: "🏅" };
-                  const name = p.team?.name ?? p.player?.pseudo ?? "—";
+                  const name = p.team?.name ?? p.pseudoUsed ?? p.player?.pseudo ?? "—";
                   const tag = p.team?.tag ?? "";
                   const pct = tournament.prizeDistribution?.[String(p.finalPlacement)];
                   return (

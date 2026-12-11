@@ -346,7 +346,7 @@ export default function ProfilePage() {
 
             {pseudo && (
               <Link
-                href={`/players/${pseudo}`}
+                href={`/players/${encodeURIComponent(pseudo)}`}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors mt-12"
               >
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">

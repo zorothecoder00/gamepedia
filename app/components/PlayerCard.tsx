@@ -11,7 +11,7 @@ export default function PlayerCard({ player }: { player: PlayerCardData }) {
   const initials = player.pseudo.slice(0, 2).toUpperCase();
 
   return (
-    <Link href={`/players/${player.pseudo}`} className="no-underline">
+    <Link href={`/players/${encodeURIComponent(player.pseudo)}`} className="no-underline">
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-[10px] p-5 flex items-center gap-4 transition-colors cursor-pointer hover:border-[var(--accent-green)] hover:bg-[var(--bg-card-hover)]">
 
         {/* Avatar */}

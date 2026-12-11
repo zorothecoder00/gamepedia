@@ -1,12 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useState, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
 import GameTag from "../../components/GameTag";
 import { useApi } from "@/hooks/useApi";
 
 interface Player {
-  pseudo: string; firstName?: string; lastName?: string;
+  pseudo: string; name?: string | null; firstName?: string; lastName?: string;
+  aliases?: { pseudo: string }[];
   city?: string; region?: string; bio?: string;
   isVerified?: boolean; avatarUrl?: string;
   gameProfiles: { game: { name: string; slug: string }; inGameName?: string; rank?: string }[];
@@ -15,7 +16,7 @@ interface Player {
 }
 
 interface TournamentParticipation {
-  id: string; finalPlacement?: number; prizeWon?: number;
+  id: string; finalPlacement?: number; prizeWon?: number; pseudoUsed?: string | null;
   tournament: { name: string; slug: string; tier: "S" | "A" | "B" | "C"; status: string; startDate: string };
 }
 
@@ -37,13 +38,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const placementIcon = (p?: number) => p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p ? `#${p}` : "—";
 
-export default function PlayerPage({ params }: { params: { pseudo: string } }) {
+export default function PlayerPage({ params }: { params: Promise<{ pseudo: string }> }) {
   const [activeTab, setActiveTab] = useState(0);
-  const { pseudo } = params;
+  const { pseudo } = use(params);
 
-  const { data: player, loading: loadingPlayer } = useApi<Player>(`/api/players/${pseudo}`);
+  const { data: player, loading: loadingPlayer } = useApi<Player>(`/api/players/${encodeURIComponent(pseudo)}`);
+  // Les sous-ressources utilisent le pseudo principal (l'URL peut porter un ancien pseudo)
+  const mainPseudo = player?.pseudo;
   const { data: participations, loading: loadingParticipations } = useApi<TournamentParticipation[]>(
-    activeTab >= 1 ? `/api/players/${pseudo}/tournaments` : null, [activeTab],
+    activeTab >= 1 && mainPseudo ? `/api/players/${encodeURIComponent(mainPseudo)}/tournaments` : null, [activeTab, mainPseudo],
   );
 
   if (loadingPlayer) {
@@ -78,10 +81,15 @@ export default function PlayerPage({ params }: { params: { pseudo: string } }) {
             {/* Info */}
             <div className="flex-1 pt-10">
               <div className="flex items-center gap-2 flex-wrap mb-1">
-                <h1 className="text-2xl font-black text-[var(--text-primary)]">{player.pseudo}</h1>
+                <h1 className="text-2xl font-black text-[var(--text-primary)]">{player.name || player.pseudo}</h1>
                 {player.isVerified && <span className="text-[var(--accent-blue)] text-lg" title="Joueur vérifié">✓</span>}
                 <span className="text-xl">🇹🇬</span>
               </div>
+              {player.aliases && player.aliases.length > 0 && (
+                <div className="text-[0.83rem] text-[var(--text-secondary)] mb-1">
+                  {player.aliases.length > 1 ? "Pseudos" : "Pseudo"} : {player.aliases.map((a) => a.pseudo).join(" · ")}
+                </div>
+              )}
               {(player.firstName || player.city) && (
                 <div className="text-[0.83rem] text-[var(--text-muted)] mb-2">
                   {[player.firstName, player.lastName].filter(Boolean).join(" ")}
@@ -214,6 +222,9 @@ export default function PlayerPage({ params }: { params: { pseudo: string } }) {
                         <Link href={`/tournaments/${entry.tournament.slug}`} className="text-sm font-medium text-[var(--text-primary)] no-underline hover:underline">
                           {entry.tournament.name}
                         </Link>
+                        {entry.pseudoUsed && (
+                          <span className="text-[0.75rem] text-[var(--text-muted)]">sous « {entry.pseudoUsed} »</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-3">
                         <TierBadge tier={entry.tournament.tier} small />

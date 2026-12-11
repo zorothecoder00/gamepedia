@@ -183,7 +183,7 @@ function PlayerRow({
       <div className="flex-1 min-w-[180px]">
         <div className="flex items-center gap-2 flex-wrap">
           <Link
-            href={`/players/${player.pseudo}`}
+            href={`/players/${encodeURIComponent(player.pseudo)}`}
             className="font-bold text-[0.95rem] text-[var(--text-primary)] no-underline hover:text-[var(--accent-green)]"
           >
             {player.pseudo}
