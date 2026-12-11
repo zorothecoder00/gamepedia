@@ -20,6 +20,17 @@ const MODES: { value: PlayerMode; label: string; description: string }[] = [
   { value: "none", label: "Visiteur", description: "Pas de profil joueur" },
 ];
 
+/** Pseudo de joueur → nom d'utilisateur valide (lettres, chiffres, _ ; 3 à 24). */
+function usernameFromPseudo(pseudo: string): string | null {
+  const u = pseudo
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-zA-Z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 24);
+  return u.length >= 3 ? u : null;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -33,8 +44,16 @@ export default function RegisterPage() {
   // Dès l'étape 1 : le nom d'utilisateur saisi correspond-il à un joueur existant ?
   const { results: matches } = useClaimCandidates(step === 1 && !claimed ? form.username : "");
 
-  const claimFromStep1 = (c: ClaimCandidate) => {
+  // Revendiquer un joueur : le nom d'utilisateur prend son pseudo (le texte
+  // tapé n'était souvent qu'un début de recherche, ex. « kha » pour « Khaos »).
+  const selectClaim = (c: ClaimCandidate | null) => {
     setClaimed(c);
+    if (!c) return;
+    const fromPseudo = usernameFromPseudo(c.pseudo);
+    if (fromPseudo) setForm((f) => ({ ...f, username: fromPseudo }));
+  };
+  const claimFromStep1 = (c: ClaimCandidate) => {
+    selectClaim(c);
     setMode("claim");
   };
   const cancelClaim = () => {
@@ -110,7 +129,9 @@ export default function RegisterPage() {
                     <div className="text-[0.82rem] text-[var(--text-primary)]">
                       ✓ Vous serez rattaché au joueur <strong>{claimed.pseudo}</strong>
                     </div>
-                    <div className="text-[0.72rem] text-[var(--text-muted)] mt-0.5">Après vérification par un admin.</div>
+                    <div className="text-[0.72rem] text-[var(--text-muted)] mt-0.5">
+                      Après vérification par un admin. Nom d&apos;utilisateur ajusté sur votre pseudo (modifiable ci-dessus).
+                    </div>
                   </div>
                   <button type="button" onClick={cancelClaim} className="text-[0.78rem] text-[var(--accent-blue)] bg-transparent border-none cursor-pointer p-0 hover:underline shrink-0">
                     Ce n&apos;est pas moi
@@ -174,10 +195,16 @@ export default function RegisterPage() {
                   autoFocus
                   initialQuery={form.username}
                   selected={claimed}
-                  onSelect={setClaimed}
+                  onSelect={selectClaim}
                   message={claimMessage}
                   onMessageChange={setClaimMessage}
                 />
+              )}
+              {mode === "claim" && claimed && (
+                <p className="-mt-2 text-[0.75rem] text-[var(--text-muted)]">
+                  Nom d&apos;utilisateur du compte : <strong className="text-[var(--text-secondary)]">{form.username}</strong>{" "}
+                  (<button type="button" onClick={() => setStep(1)} className="text-[var(--accent-blue)] bg-transparent border-none cursor-pointer p-0 hover:underline">modifier</button>)
+                </p>
               )}
 
               {mode === "new" && (
