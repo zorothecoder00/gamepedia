@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start",
+    "migrate:deploy:prod": "node --env-file=.env.production.bak node_modules/prisma/build/index.js migrate deploy",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
