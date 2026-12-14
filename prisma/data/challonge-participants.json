@@ -243,38 +243,6 @@
       "placement": 4
     }
   ],
-  "exhibition-fc-26": [
-    {
-      "pseudo": "Bescaredofme",
-      "seed": 1,
-      "placement": null
-    },
-    {
-      "pseudo": "RMK",
-      "seed": 2,
-      "placement": null
-    },
-    {
-      "pseudo": "The GP",
-      "seed": 3,
-      "placement": null
-    },
-    {
-      "pseudo": "Khaos",
-      "seed": 4,
-      "placement": null
-    },
-    {
-      "pseudo": "Moignon",
-      "seed": 5,
-      "placement": null
-    },
-    {
-      "pseudo": "05",
-      "seed": 6,
-      "placement": null
-    }
-  ],
   "exhibition-playhub-fc-26": [
     {
       "pseudo": "KOKOU",
@@ -386,12 +354,47 @@
   ],
   "ltes-fc26": [
     {
-      "pseudo": "Dickxa",
-      "seed": 1,
-      "placement": null
+      "pseudo": "xX_GhostRasta_Xx",
+      "seed": 4,
+      "placement": 1
+    },
+    {
+      "pseudo": "Playmaker10",
+      "seed": 3,
+      "placement": 2
+    },
+    {
+      "pseudo": "Khaos",
+      "seed": 2,
+      "placement": 3
+    },
+    {
+      "pseudo": "Marchandblanc",
+      "seed": 3,
+      "placement": 4
+    },
+    {
+      "pseudo": "Joy boy",
+      "seed": 4,
+      "placement": 5
+    },
+    {
+      "pseudo": "Le Koro",
+      "seed": 2,
+      "placement": 5
+    },
+    {
+      "pseudo": "Nouroudine",
+      "seed": null,
+      "placement": 5
     },
     {
       "pseudo": "Vlzdo",
+      "seed": 1,
+      "placement": 5
+    },
+    {
+      "pseudo": "Dickxa",
       "seed": 1,
       "placement": null
     },
@@ -401,43 +404,13 @@
       "placement": null
     },
     {
-      "pseudo": "Khaos",
-      "seed": 2,
-      "placement": null
-    },
-    {
       "pseudo": "#R10",
       "seed": 2,
       "placement": null
     },
     {
-      "pseudo": "Le Koro",
-      "seed": 2,
-      "placement": null
-    },
-    {
-      "pseudo": "Playmaker10",
-      "seed": 3,
-      "placement": null
-    },
-    {
       "pseudo": "Mozart",
       "seed": 3,
-      "placement": null
-    },
-    {
-      "pseudo": "Marchandblanc",
-      "seed": 3,
-      "placement": null
-    },
-    {
-      "pseudo": "xX_GhostRasta_Xx",
-      "seed": 4,
-      "placement": null
-    },
-    {
-      "pseudo": "Joy boy",
-      "seed": 4,
       "placement": null
     }
   ],
