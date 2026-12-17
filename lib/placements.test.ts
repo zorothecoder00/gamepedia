@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { effectivePlacements } from "./placements";
+import { effectivePlacements, summarizePlacements } from "./placements";
 
 function field(size: number, knownTop: number) {
   return Array.from({ length: size }, (_, i) => ({
@@ -53,5 +53,26 @@ describe("effectivePlacements", () => {
     const out = effectivePlacements(field(16, 8))[15];
     expect((champion.placement + out.placement) / 2).toBe(5);
     expect((champion.relative + out.relative) / 2).toBeCloseTo((1 / 16 + 9 / 16) / 2);
+  });
+});
+
+describe("summarizePlacements", () => {
+  it("moyenne les placements réels et estimés, en absolu et en relatif", () => {
+    // Tournoi A : 16 joueurs, top 8 connu, joueur 12 non classé → 9e (9/16)
+    // Tournoi B : 8 joueurs tous classés, joueur 12 finit 2e (2/8)
+    const a = field(16, 8);
+    const b = field(8, 8).map((p) => (p.id === 2 ? { ...p, id: 12 } : p));
+    const res = summarizePlacements([a, b], (p) => p.id === 12);
+    expect(res.counted).toBe(2);
+    expect(res.estimated).toBe(1);
+    expect(res.averagePlacement).toBe(5.5);
+    expect(res.averageRelativePlacement).toBeCloseTo((9 / 16 + 2 / 8) / 2);
+  });
+
+  it("ignore les tournois sans aucun résultat et renvoie null sans données", () => {
+    const vide = field(8, 0);
+    expect(summarizePlacements([vide], (p) => p.id === 1)).toEqual({
+      averagePlacement: null, averageRelativePlacement: null, counted: 0, estimated: 0,
+    });
   });
 });

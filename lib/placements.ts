@@ -62,3 +62,44 @@ export function effectivePlacements<T extends PlacementInput>(
     };
   });
 }
+
+export interface PlacementSummary {
+  /** Placement moyen (non classés = haut de tranche), null sans résultat. */
+  averagePlacement: number | null;
+  /** Moyenne de placement / nb de participants (« top X % »). */
+  averageRelativePlacement: number | null;
+  /** Tournois terminés pris en compte. */
+  counted: number;
+  /** Dont placements estimés (non classés Challonge). */
+  estimated: number;
+}
+
+/**
+ * Placement moyen d'un bénéficiaire sur des tournois donnés.
+ * `fields` : tous les participants de chaque tournoi (pour la tranche
+ * et la taille du tableau) ; `isMine` reconnaît le bénéficiaire.
+ * Usage interne (statistiques), jamais pour les points.
+ */
+export function summarizePlacements<T extends PlacementInput>(
+  fields: T[][],
+  isMine: (participant: T) => boolean,
+): PlacementSummary {
+  let sum = 0;
+  let relSum = 0;
+  let counted = 0;
+  let estimated = 0;
+  for (const field of fields) {
+    const mine = effectivePlacements(field).find((e) => isMine(e.participant));
+    if (!mine) continue;
+    sum += mine.placement;
+    relSum += mine.relative;
+    counted += 1;
+    if (mine.estimated) estimated += 1;
+  }
+  return {
+    averagePlacement: counted ? sum / counted : null,
+    averageRelativePlacement: counted ? relSum / counted : null,
+    counted,
+    estimated,
+  };
+}
