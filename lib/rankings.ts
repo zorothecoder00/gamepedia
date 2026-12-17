@@ -1,13 +1,20 @@
 // ============================================================
 // GAMEPEDIA TG — Moteur de recalcul des classements
 //
-// Reconstruit les RankingEntry (cumuls par joueur/équipe) à partir
-// des PointAttribution d'une saison. Idempotent : on repart de zéro
-// à chaque appel, en préservant le rang précédent pour le mouvement.
+// Reconstruit les RankingEntry (cumuls par joueur/équipe) d'une
+// saison. Idempotent : on repart de zéro à chaque appel, en
+// préservant le rang précédent pour le mouvement.
+//
+// - Les points viennent des PointAttribution (barème).
+// - Les statistiques (tournois joués, victoires, top 3, gains,
+//   placements moyens) viennent de TOUTES les participations aux
+//   tournois de la saison, y compris celles sans point ni rang
+//   Challonge (voir lib/placements.ts pour la convention de tranche).
 // ============================================================
 
 import { db } from "./prisma";
 import type { Prisma } from "@prisma/client";
+import { effectivePlacements } from "./placements";
 
 type Tx = Prisma.TransactionClient;
 
@@ -27,12 +34,17 @@ interface Aggregate {
   wins: number;
   top3Finishes: number;
   placementSum: number;
+  relativeSum: number;
   placementCount: number;
 }
 
+function average(sum: number, count: number): number | null {
+  return count ? sum / count : null;
+}
+
 /**
- * Recalcule le classement d'une saison (un jeu, une saison) depuis
- * ses PointAttribution. Renvoie le nombre d'entrées produites.
+ * Recalcule le classement d'une saison (un jeu, une saison).
+ * Renvoie le nombre d'entrées produites.
  */
 export async function recalculateSeason(seasonId: string): Promise<number> {
   const season = await db.season.findUnique({
@@ -43,17 +55,10 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
 
   const attributions = await db.pointAttribution.findMany({
     where: { seasonId },
-    select: {
-      tournamentId: true,
-      playerId: true,
-      teamId: true,
-      placement: true,
-      finalPoints: true,
-      prizeWon: true,
-    },
+    select: { tournamentId: true, playerId: true, teamId: true, finalPoints: true },
   });
 
-  // Agrégation par bénéficiaire
+  // Seuls les bénéficiaires ayant marqué des points figurent au classement
   const groups = new Map<string, Aggregate>();
   for (const a of attributions) {
     const key = beneficiaryKey(a);
@@ -69,27 +74,54 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
         wins: 0,
         top3Finishes: 0,
         placementSum: 0,
+        relativeSum: 0,
         placementCount: 0,
       };
       groups.set(key, g);
     }
     g.totalPoints += a.finalPoints;
-    g.totalPrizeMoney += a.prizeWon ?? 0;
-    g.tournaments.add(a.tournamentId);
-    if (a.placement === 1) g.wins += 1;
-    if (a.placement <= 3) g.top3Finishes += 1;
-    g.placementSum += a.placement;
-    g.placementCount += 1;
   }
 
-  // Tri : points, puis victoires, top 3, meilleur placement moyen
+  // Statistiques sur l'ensemble des participations aux tournois de la saison
+  const tournamentIds = [...new Set(attributions.map((a) => a.tournamentId))];
+  const participants = tournamentIds.length
+    ? await db.tournamentParticipant.findMany({
+        where: { tournamentId: { in: tournamentIds } },
+        select: { tournamentId: true, playerId: true, teamId: true, finalPlacement: true, prizeWon: true },
+      })
+    : [];
+
+  const byTournament = new Map<string, typeof participants>();
+  for (const p of participants) {
+    const list = byTournament.get(p.tournamentId) ?? [];
+    list.push(p);
+    byTournament.set(p.tournamentId, list);
+  }
+
+  for (const [tournamentId, list] of byTournament) {
+    for (const e of effectivePlacements(list)) {
+      const key = beneficiaryKey(e.participant);
+      const g = key ? groups.get(key) : undefined;
+      if (!g) continue;
+      g.tournaments.add(tournamentId);
+      g.totalPrizeMoney += e.participant.prizeWon ?? 0;
+      if (e.placement === 1) g.wins += 1;
+      if (e.placement <= 3) g.top3Finishes += 1;
+      g.placementSum += e.placement;
+      g.relativeSum += e.relative;
+      g.placementCount += 1;
+    }
+  }
+
+  // Tri : points, puis victoires, top 3, meilleur placement relatif moyen
+  // (relatif = rapporté à la taille du tableau, pour comparer 16 et 32 joueurs)
   const ranked = [...groups.values()].sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (b.wins !== a.wins) return b.wins - a.wins;
     if (b.top3Finishes !== a.top3Finishes) return b.top3Finishes - a.top3Finishes;
-    const avgA = a.placementCount ? a.placementSum / a.placementCount : Infinity;
-    const avgB = b.placementCount ? b.placementSum / b.placementCount : Infinity;
-    return avgA - avgB;
+    const relA = average(a.relativeSum, a.placementCount) ?? Infinity;
+    const relB = average(b.relativeSum, b.placementCount) ?? Infinity;
+    return relA - relB;
   });
 
   await db.$transaction(async (tx: Tx) => {
@@ -120,7 +152,8 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
             tournamentsPlayed: g.tournaments.size,
             wins: g.wins,
             top3Finishes: g.top3Finishes,
-            averagePlacement: g.placementCount ? g.placementSum / g.placementCount : null,
+            averagePlacement: average(g.placementSum, g.placementCount),
+            averageRelativePlacement: average(g.relativeSum, g.placementCount),
             rank: i + 1,
             prevRank: prevRankByKey.get(key) ?? null,
           };

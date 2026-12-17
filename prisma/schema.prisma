@@ -262,7 +262,7 @@ model Player {
   // Relations
   aliases               PlayerAlias[]
   claims                PlayerClaim[]
-  gameProfiles         PlayerGameProfile[]
+  gameProfiles          PlayerGameProfile[]
   teamMemberships       TeamMember[]
   matchPerformances     PlayerMatchPerformance[]
   rankingEntries        RankingEntry[]
@@ -719,12 +719,14 @@ model RankingEntry {
   team     Team?   @relation(fields: [teamId], references: [id])
 
   // Cumuls
-  totalPoints       Int    @default(0)
-  totalPrizeMoney   Float  @default(0)
-  tournamentsPlayed Int    @default(0)
-  wins              Int    @default(0) // Tournois gagnés
-  top3Finishes      Int    @default(0)
-  averagePlacement  Float?
+  totalPoints              Int    @default(0)
+  totalPrizeMoney          Float  @default(0)
+  tournamentsPlayed        Int    @default(0)
+  wins                     Int    @default(0) // Tournois gagnés
+  top3Finishes             Int    @default(0)
+  averagePlacement         Float? // Placement moyen (non classés Challonge = haut de tranche)
+  /// Moyenne de placement / nb de participants (« top X % ») : compare 16 et 32 joueurs
+  averageRelativePlacement Float?
 
   // Position calculée (mis à jour périodiquement)
   rank     Int?
