@@ -54,7 +54,7 @@ const TOURNAMENTS: Entry[] = [
   { slug: "level-up-tournament-fifa-21", name: "Level Up Tournament FIFA 21", game: "fifa-21", date: "2021-06-01", precision: "mois", ranking: [["LordVirus", 1], ["Ragewin", 2]] },
   { slug: "africa-game-on-3", name: "Africa Game On 3e édition", edition: 3, game: "fifa-22", date: "2021-10-01", precision: "mois", ranking: [["LordVirus", 1], ["Ragewin", 2]] },
   { slug: "moov-africa-gaming-league-2022", name: "Moov Africa Gaming League", game: "fifa-22", date: "2022-04-01", precision: "mois", location: "Bénin", ranking: [["LordVirus", 1], ["Ragewin", 2]] },
-  { slug: "level-up-world-challenge", name: "Level Up World Challenge", game: "fifa-23", date: "2023-01-01", precision: "annee", ranking: [["Ragewin", 1]] },
+  { slug: "level-up-world-challenge", name: "Level Up World Challenge", game: "fifa-23", date: "2022-12-01", precision: "mois", ranking: [["Ragewin", 1]] },
   { slug: "gaming-arena-lome-1", name: "Gaming Arena Lomé 1re édition", edition: 1, game: "fifa-23", date: "2023-04-01", precision: "mois", location: LOME, ranking: [["Ragewin", 1]] },
   { slug: "tournoi-xenox-2023", name: "Tournoi Xenox", game: "fifa-23", date: "2023-08-01", precision: "mois", ranking: [["Ragewin", 1]] },
   { slug: "tournoi-gameland-2023", name: "Tournoi Gameland", game: "fifa-23", date: "2023-08-01", precision: "mois", ranking: [["Ragewin", 1]] },
