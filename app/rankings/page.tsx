@@ -2,6 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useApi } from "@/hooks/useApi";
+import GeneralRankingCard from "../components/GeneralRankingCard";
 
 interface RankingEntry {
   id: string; rank: number; totalPoints: number; wins: number;
@@ -34,6 +35,8 @@ export default function RankingsPage() {
           {loading ? "Chargement..." : "Top 5 de chaque jeu actif"}
         </p>
       </div>
+
+      <GeneralRankingCard />
 
       {loading ? (
         <div className="text-center py-12 text-[var(--text-muted)]">Chargement des classements...</div>

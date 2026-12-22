@@ -25,7 +25,7 @@ function beneficiaryKey(a: { playerId: string | null; teamId: string | null }): 
   return null;
 }
 
-interface Aggregate {
+export interface Aggregate {
   playerId: string | null;
   teamId: string | null;
   totalPoints: number;
@@ -38,26 +38,32 @@ interface Aggregate {
   placementCount: number;
 }
 
-function average(sum: number, count: number): number | null {
+export function average(sum: number, count: number): number | null {
   return count ? sum / count : null;
 }
 
+export interface StandingAttribution {
+  playerId: string | null;
+  teamId: string | null;
+  finalPoints: number;
+}
+
+export interface StandingParticipant {
+  tournamentId: string;
+  playerId: string | null;
+  teamId: string | null;
+  finalPlacement: number | null;
+  prizeWon: number | null;
+}
+
 /**
- * Recalcule le classement d'une saison (un jeu, une saison).
- * Renvoie le nombre d'entrées produites.
+ * Cumule points et statistiques par joueur/équipe, du premier au dernier.
+ * Partagé par les classements de saison et le classement général.
  */
-export async function recalculateSeason(seasonId: string): Promise<number> {
-  const season = await db.season.findUnique({
-    where: { id: seasonId },
-    select: { id: true, gameId: true },
-  });
-  if (!season) throw new Error("Saison introuvable");
-
-  const attributions = await db.pointAttribution.findMany({
-    where: { seasonId },
-    select: { tournamentId: true, playerId: true, teamId: true, finalPoints: true },
-  });
-
+export function aggregateStandings(
+  attributions: StandingAttribution[],
+  participants: StandingParticipant[],
+): Aggregate[] {
   // Seuls les bénéficiaires ayant marqué des points figurent au classement
   const groups = new Map<string, Aggregate>();
   for (const a of attributions) {
@@ -82,16 +88,8 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
     g.totalPoints += a.finalPoints;
   }
 
-  // Statistiques sur l'ensemble des participations aux tournois de la saison
-  const tournamentIds = [...new Set(attributions.map((a) => a.tournamentId))];
-  const participants = tournamentIds.length
-    ? await db.tournamentParticipant.findMany({
-        where: { tournamentId: { in: tournamentIds } },
-        select: { tournamentId: true, playerId: true, teamId: true, finalPlacement: true, prizeWon: true },
-      })
-    : [];
-
-  const byTournament = new Map<string, typeof participants>();
+  // Statistiques sur l'ensemble des participations fournies
+  const byTournament = new Map<string, StandingParticipant[]>();
   for (const p of participants) {
     const list = byTournament.get(p.tournamentId) ?? [];
     list.push(p);
@@ -115,7 +113,7 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
 
   // Tri : points, puis victoires, top 3, meilleur placement relatif moyen
   // (relatif = rapporté à la taille du tableau, pour comparer 16 et 32 joueurs)
-  const ranked = [...groups.values()].sort((a, b) => {
+  return [...groups.values()].sort((a, b) => {
     if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
     if (b.wins !== a.wins) return b.wins - a.wins;
     if (b.top3Finishes !== a.top3Finishes) return b.top3Finishes - a.top3Finishes;
@@ -123,6 +121,34 @@ export async function recalculateSeason(seasonId: string): Promise<number> {
     const relB = average(b.relativeSum, b.placementCount) ?? Infinity;
     return relA - relB;
   });
+}
+
+/**
+ * Recalcule le classement d'une saison (un jeu, une saison).
+ * Renvoie le nombre d'entrées produites.
+ */
+export async function recalculateSeason(seasonId: string): Promise<number> {
+  const season = await db.season.findUnique({
+    where: { id: seasonId },
+    select: { id: true, gameId: true },
+  });
+  if (!season) throw new Error("Saison introuvable");
+
+  const attributions = await db.pointAttribution.findMany({
+    where: { seasonId },
+    select: { tournamentId: true, playerId: true, teamId: true, finalPoints: true },
+  });
+
+  // Statistiques sur l'ensemble des participations aux tournois de la saison
+  const tournamentIds = [...new Set(attributions.map((a) => a.tournamentId))];
+  const participants = tournamentIds.length
+    ? await db.tournamentParticipant.findMany({
+        where: { tournamentId: { in: tournamentIds } },
+        select: { tournamentId: true, playerId: true, teamId: true, finalPlacement: true, prizeWon: true },
+      })
+    : [];
+
+  const ranked = aggregateStandings(attributions, participants);
 
   await db.$transaction(async (tx: Tx) => {
     // Mémorise les rangs actuels pour renseigner prevRank
