@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import GameTag from "../components/GameTag";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 
 interface Team {
   id: string; slug: string; name: string; tag: string;
@@ -15,9 +15,9 @@ interface Team {
 const REGIONS = ["Maritime", "Centrale", "Savanes", "Kara", "Plateaux", "Lomé"];
 
 export default function TeamsPage() {
-  const [gameFilter, setGameFilter] = useState("");
-  const [regionFilter, setRegionFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [gameFilter, setGameFilter] = useQueryParam("game");
+  const [regionFilter, setRegionFilter] = useQueryParam("region");
+  const [page, setPage] = usePageParam();
 
   const params = new URLSearchParams();
   if (gameFilter) params.set("game", gameFilter);

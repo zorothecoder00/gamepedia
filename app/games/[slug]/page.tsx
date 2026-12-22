@@ -35,6 +35,7 @@ interface Tournament {
   tier: "S" | "A" | "B" | "C";
   status: "UPCOMING" | "ONGOING" | "COMPLETED" | "CANCELLED";
   startDate: string; prizePool?: number; currency?: string;
+  winner: string | null;
 }
 
 interface RankingEntry {
@@ -181,6 +182,13 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
                           <div className="text-[0.75rem] text-[var(--text-muted)] mt-1">
                             {upcoming ? "Début : " : ""}{new Date(t.startDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                           </div>
+                          {!upcoming && (
+                            <div className="text-[0.82rem] mt-1.5 text-[var(--text-secondary)]">
+                              🥇 {t.winner
+                                ? <span className="font-semibold text-[var(--accent-gold)]">{t.winner}</span>
+                                : "Vainqueur non renseigné"}
+                            </div>
+                          )}
                           <div className="flex items-center justify-between mt-1.5">
                             <TierBadge tier={t.tier} small />
                             {upcoming && t.prizePool && t.prizePool > 0 && (

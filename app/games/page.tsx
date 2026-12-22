@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import GameTag from "../components/GameTag";
 import { useApi } from "@/hooks/useApi";
+import { useQueryParam } from "@/hooks/useQueryParam";
 
 // ─── Couleurs par slug (pas de champ color en base) ──────────
 const GAME_COLORS: Record<string, string> = {
@@ -29,7 +29,7 @@ interface Game {
 const PLATFORMS = ["Tous", "PC", "Mobile", "Console"];
 
 export default function GamesPage() {
-  const [filter, setFilter] = useState("Tous");
+  const [filter, setFilter] = useQueryParam("platform", "Tous");
   const { data: games, loading } = useApi<Game[]>("/api/games");
 
   const filtered = filter === "Tous"

@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
 import TournamentCard, { TournamentCardData } from "../components/TournamentCard";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 
 interface ApiTournament {
   id: string; slug: string; name: string;
@@ -24,11 +24,11 @@ const TIERS = ["S", "A", "B", "C"];
 const YEARS = ["2025", "2024", "2023"];
 
 export default function TournamentsPage() {
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [tierFilter, setTierFilter] = useState("");
-  const [gameFilter, setGameFilter] = useState("");
-  const [yearFilter, setYearFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useQueryParam("status", "all");
+  const [tierFilter, setTierFilter] = useQueryParam("tier");
+  const [gameFilter, setGameFilter] = useQueryParam("game");
+  const [yearFilter, setYearFilter] = useQueryParam("year");
+  const [page, setPage] = usePageParam();
 
   const params = new URLSearchParams();
   if (statusFilter !== "all") params.set("status", statusFilter);

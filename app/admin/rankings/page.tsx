@@ -86,13 +86,6 @@ export default function AdminRankingsPage() {
 
   return (
     <div className="max-w-[1000px] mx-auto px-6 py-8">
-      <Link
-        href="/admin"
-        className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5"
-      >
-        ← Dashboard
-      </Link>
-
       <div className="flex items-start justify-between gap-4 flex-wrap mb-2">
         <h1 className="text-[2rem] font-black text-[var(--text-primary)]">Classements & saisons</h1>
         <button

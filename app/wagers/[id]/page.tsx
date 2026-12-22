@@ -127,13 +127,6 @@ export default function WagerDetailPage({
 
   return (
     <div className="max-w-[860px] mx-auto px-6 py-8">
-      <Link
-        href="/wagers"
-        className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5"
-      >
-        ← Lobby des paris
-      </Link>
-
       {/* En-tête */}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-2xl p-6 mb-6">
         <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">

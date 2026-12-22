@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "./components/Navbar";
+import BackLink from "./components/BackLink";
 import Footer from "./components/Footer";
 import { Toaster } from "sonner";
 
@@ -37,6 +39,9 @@ export default function RootLayout({
     <html lang="fr">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}>
         <Navbar />
+        <Suspense fallback={null}>
+          <BackLink />
+        </Suspense>
         <main className="flex-1">{children}</main>
         <Footer />
         <Toaster

@@ -24,12 +24,23 @@ export async function GET(request: NextRequest, { params }: Params) {
         skip,
         take: limit,
         orderBy: { startDate: "desc" },
-        select: { id: true, name: true, slug: true, tier: true, status: true, startDate: true, endDate: true, prizePool: true },
+        select: {
+          id: true, name: true, slug: true, tier: true, status: true, startDate: true, endDate: true, prizePool: true,
+          participants: {
+            where: { finalPlacement: 1 },
+            select: { player: { select: { pseudo: true } }, team: { select: { name: true } } },
+          },
+        },
       }),
       db.tournament.count({ where }),
     ]);
 
-    return paginated(tournaments, total, page, limit);
+    const data = tournaments.map(({ participants, ...t }) => ({
+      ...t,
+      winner: participants.map((p) => p.player?.pseudo ?? p.team?.name).filter(Boolean).join(" & ") || null,
+    }));
+
+    return paginated(data, total, page, limit);
   } catch {
     return serverError();
   }

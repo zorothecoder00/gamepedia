@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import PlayerCard, { PlayerCardData } from "../components/PlayerCard";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 import { otherPseudos } from "@/lib/player-search";
 
 interface ApiPlayer {
@@ -21,10 +22,10 @@ function useDebounced(value: string, delay = 250) {
 }
 
 export default function PlayersPage() {
-  const [search, setSearch] = useState("");
-  const [gameFilter, setGameFilter] = useState("");
-  const [cityFilter, setCityFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useQueryParam("search");
+  const [gameFilter, setGameFilter] = useQueryParam("game");
+  const [cityFilter, setCityFilter] = useQueryParam("city");
+  const [page, setPage] = usePageParam();
 
   const searchQuery = useDebounced(search.trim());
   const cityQuery = useDebounced(cityFilter.trim());

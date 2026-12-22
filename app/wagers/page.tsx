@@ -4,6 +4,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import WagerCard, { WagerCardData } from "../components/WagerCard";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
 import { formatMoney, payoutPreview } from "./wager-ui";
@@ -19,10 +20,10 @@ const TABS = [
 
 export default function WagersPage() {
   const { player, isAuthenticated } = useAuth();
-  const [tab, setTab] = useState("lobby");
-  const [gameFilter, setGameFilter] = useState("");
+  const [tab, setTab] = useQueryParam("tab", "lobby");
+  const [gameFilter, setGameFilter] = useQueryParam("game");
   const [showCreate, setShowCreate] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
 
   const mine = tab === "mine";
 

@@ -1,9 +1,10 @@
 "use client";
-import { useState, use } from "react";
+import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam } from "@/hooks/useQueryParam";
 
 const GAME_COLORS: Record<string, string> = {
   "valorant": "#e63030",
@@ -51,7 +52,7 @@ function SummaryStat({ label, value }: { label: string; value: string | number }
 export default function SeasonRankingPage({ params }: { params: Promise<{ gameSlug: string; seasonId: string }> }) {
   const { gameSlug, seasonId } = use(params);
   const router = useRouter();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = usePageParam();
 
   const { data: gameData } = useApi<Game>(`/api/games/${gameSlug}`);
   const { data: seasons } = useApi<Season[]>(`/api/rankings/${gameSlug}/seasons`);

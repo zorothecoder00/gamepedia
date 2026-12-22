@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
 import GameTag from "../components/GameTag";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 
 interface Article {
   id: string; slug: string; title: string; excerpt?: string;
@@ -22,9 +22,9 @@ const CATEGORY_COLORS: Record<string, string> = {
 const CATEGORY_ICONS: Record<string, string> = { Résultats: "🏆", Portrait: "🎮", Annonce: "📢" };
 
 export default function NewsPage() {
-  const [category, setCategory] = useState("");
-  const [gameFilter, setGameFilter] = useState("");
-  const [page, setPage] = useState(1);
+  const [category, setCategory] = useQueryParam("category");
+  const [gameFilter, setGameFilter] = useQueryParam("game");
+  const [page, setPage] = usePageParam();
 
   const params = new URLSearchParams();
   if (category) params.set("category", category);

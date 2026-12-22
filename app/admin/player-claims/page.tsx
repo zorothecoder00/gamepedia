@@ -60,10 +60,6 @@ export default function AdminPlayerClaimsPage() {
 
   return (
     <div className="max-w-[920px] mx-auto px-6 py-8">
-      <Link href="/admin" className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5">
-        ← Dashboard
-      </Link>
-
       <h1 className="text-[2rem] font-black text-[var(--text-primary)] mb-2">Revendications de joueurs</h1>
       <p className="text-[0.95rem] text-[var(--text-secondary)] mb-6">
         Des comptes demandent à être rattachés à un joueur existant. Vérifiez l&apos;identité

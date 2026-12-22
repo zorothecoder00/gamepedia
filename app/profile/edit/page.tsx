@@ -158,9 +158,6 @@ function EditForm({
 
   return (
     <div className="max-w-[720px] mx-auto px-6 py-8">
-      <Link href="/profile" className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5">
-        ← Mon profil
-      </Link>
       <h1 className="text-[2rem] font-black text-[var(--text-primary)] mb-2">Modifier mon profil</h1>
       <p className="text-[0.95rem] text-[var(--text-secondary)] mb-8">
         Mettez à jour votre avatar, votre identité et vos réseaux.

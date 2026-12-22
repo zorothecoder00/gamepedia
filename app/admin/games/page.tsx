@@ -60,9 +60,6 @@ export default function AdminGamesPage() {
 
   return (
     <div className="max-w-[900px] mx-auto px-6 py-8">
-      <Link href="/admin" className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5">
-        ← Dashboard
-      </Link>
       <h1 className="text-[2rem] font-black text-[var(--text-primary)] mb-2">Jeux</h1>
       <p className="text-[0.95rem] text-[var(--text-secondary)] mb-6">
         Ajoutez des jeux et activez/désactivez leur visibilité sur la plateforme.

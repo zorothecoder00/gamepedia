@@ -43,7 +43,7 @@ export default function BracketFullscreenPage({ params }: { params: Promise<{ sl
             href={`/tournaments/${slug}`}
             className="text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] shrink-0"
           >
-            ← Tournoi
+            Tournoi
           </Link>
           <span className="text-[var(--border-bright)]">/</span>
           <h1 className="text-[1rem] font-bold text-[var(--text-primary)] truncate">

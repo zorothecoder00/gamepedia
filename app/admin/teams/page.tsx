@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useApi } from "@/hooks/useApi";
+import { useQueryParam } from "@/hooks/useQueryParam";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -24,7 +25,7 @@ interface AdminTeam {
 export default function AdminTeamsPage() {
   const { me, loading: authLoading } = useAuth();
   const isStaff = me?.role === "ADMIN" || me?.role === "MODERATOR";
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useQueryParam("search");
 
   const q = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : "";
   const {
@@ -52,9 +53,6 @@ export default function AdminTeamsPage() {
 
   return (
     <div className="max-w-[1000px] mx-auto px-6 py-8">
-      <Link href="/admin" className="inline-block text-[0.82rem] text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)] mb-5">
-        ← Dashboard
-      </Link>
       <h1 className="text-[2rem] font-black text-[var(--text-primary)] mb-2">Équipes</h1>
       <p className="text-[0.95rem] text-[var(--text-secondary)] mb-6">
         Validez (activez), modifiez ou désactivez les équipes.

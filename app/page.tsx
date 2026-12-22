@@ -136,14 +136,14 @@ type GameRanking = {
 };
 
 type MatchParticipantItem = {
-  team: { name: string; tag: string } | null;
+  name: string;
   score: number | null;
   isWinner: boolean | null;
 };
 
 type RecentMatchItem = {
   id: string;
-  endedAt: Date | null;
+  date: Date;
   stageName: string;
   tournamentName: string;
   tournamentSlug: string;
@@ -508,8 +508,8 @@ function RecentResultsSection({ matches }: { matches: RecentMatchItem[] }) {
         <div className="space-y-3">
           {matches.map((m) => {
             const [p1, p2] = m.participants;
-            const team1 = p1?.team?.name ?? p1?.team?.tag ?? "—";
-            const team2 = p2?.team?.name ?? p2?.team?.tag ?? "—";
+            const team1 = p1?.name ?? "—";
+            const team2 = p2?.name ?? "—";
             const score = p1 !== undefined && p2 !== undefined
               ? `${p1.score ?? "?"} – ${p2.score ?? "?"}`
               : "—";
@@ -529,18 +529,18 @@ function RecentResultsSection({ matches }: { matches: RecentMatchItem[] }) {
 
                 <div className="flex items-center gap-4 justify-center">
                   <span className={`font-bold text-sm text-right w-28 truncate ${winner1 ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
-                    {team1}
+                    {winner1 && "🏆 "}{team1}
                   </span>
                   <span className="font-black text-sm px-3 py-1 rounded-lg tabular-nums bg-[var(--bg-secondary)] text-[var(--accent-green)]">
                     {score}
                   </span>
                   <span className={`font-bold text-sm text-left w-28 truncate ${winner2 ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
-                    {team2}
+                    {team2}{winner2 && " 🏆"}
                   </span>
                 </div>
 
                 <div className="text-xs sm:w-24 flex-shrink-0 text-right text-[var(--text-muted)]">
-                  {fmtDate(m.endedAt)}
+                  {fmtDate(m.date)}
                 </div>
               </div>
             );
@@ -765,29 +765,37 @@ export default async function HomePage() {
   // ── Derniers résultats ─────────────────────────────────────
   const rawMatches = await db.match.findMany({
     where: { status: "COMPLETED" },
-    orderBy: { endedAt: "desc" },
+    // Peu de matchs importés ont une date de fin : on part du tournoi le
+    // plus récent, en commençant par la finale.
+    orderBy: [
+      { stage: { tournament: { startDate: "desc" } } },
+      { stage: { stageNumber: "desc" } },
+      { round: { sort: "desc", nulls: "last" } },
+      { matchNumber: "asc" },
+    ],
     take: 5,
     include: {
       stage: {
         select: {
           name: true,
-          tournament: { select: { name: true, slug: true } },
+          tournament: { select: { name: true, slug: true, startDate: true } },
         },
       },
       participants: {
-        include: { team: { select: { name: true, tag: true } } },
+        orderBy: { slot: "asc" },
+        include: { team: { select: { name: true } }, player: { select: { pseudo: true } } },
       },
     },
   });
 
   const recentMatches: RecentMatchItem[] = rawMatches.map((m) => ({
     id:             m.id,
-    endedAt:        m.endedAt,
+    date:           m.endedAt ?? m.stage.tournament.startDate,
     stageName:      m.stage.name,
     tournamentName: m.stage.tournament.name,
     tournamentSlug: m.stage.tournament.slug,
     participants:   m.participants.map((p) => ({
-      team:     p.team,
+      name:     p.player?.pseudo ?? p.team?.name ?? "—",
       score:    p.score,
       isWinner: p.isWinner,
     })),

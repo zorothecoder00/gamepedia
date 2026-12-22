@@ -1,8 +1,9 @@
 "use client";
-import { useState, use } from "react";
+import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useApi } from "@/hooks/useApi";
+import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 
 // ─── Couleurs par slug (pas de champ color en base) ──────────
 const GAME_COLORS: Record<string, string> = {
@@ -42,8 +43,8 @@ function MovementBadge({ current, prev }: { current: number; prev?: number }) {
 
 export default function GameRankingPage({ params }: { params: Promise<{ gameSlug: string }> }) {
   const { gameSlug } = use(params);
-  const [seasonId, setSeasonId] = useState<string>("");
-  const [page, setPage] = useState(1);
+  const [seasonId, setSeasonId] = useQueryParam("season");
+  const [page, setPage] = usePageParam();
 
   const { data: gameData }  = useApi<Game>(`/api/games/${gameSlug}`);
   const { data: seasons }   = useApi<Season[]>(`/api/rankings/${gameSlug}/seasons`);

@@ -110,7 +110,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             href="/news"
             className="block text-center py-3 border border-[var(--border)] rounded-lg text-[var(--text-secondary)] no-underline text-sm bg-[var(--bg-card)] hover:border-[var(--border-bright)] transition-colors"
           >
-            ← Toutes les actualités
+            Toutes les actualités
           </Link>
         </aside>
       </div>
