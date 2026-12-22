@@ -11,6 +11,7 @@ import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethodType } from "@/app/wagers/wager-ui";
 import PlayerClaimPicker, { type ClaimCandidate } from "@/app/components/PlayerClaimPicker";
+import { useTabParam } from "@/hooks/useTabParam";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -139,7 +140,7 @@ function FormInput({ label, value, onChange, type = "text", readOnly = false }: 
 
 export default function ProfilePage() {
   const router   = useRouter();
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useTabParam(TABS);
   const [settings, setSettings]   = useState({
     username: "", email: "", bio: "",
     twitter: "", discord: "", youtube: "",

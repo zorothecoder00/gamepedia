@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState, use } from "react";
+import { useEffect, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
 import BracketView, { type BracketStage, resultsOrder, roundLabel } from "../../components/BracketView";
 import { useApi } from "@/hooks/useApi";
+import { useTabParam } from "@/hooks/useTabParam";
 
 const BRACKET_REFRESH_MS = 25_000;
 
@@ -58,7 +59,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function TournamentPage({ params }: { params: Promise<{ slug: string }> }) {
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useTabParam(TABS);
   const { slug } = use(params);
 
   const { data: tournament, loading } = useApi<Tournament>(`/api/tournaments/${slug}`);

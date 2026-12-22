@@ -1,9 +1,10 @@
 "use client";
-import { useState, use } from "react";
+import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import TierBadge from "../../components/TierBadge";
 import { useApi } from "@/hooks/useApi";
+import { useTabParam } from "@/hooks/useTabParam";
 
 interface TeamMember {
   role?: string;
@@ -41,7 +42,7 @@ function StatBubble({ label, value, color }: { label: string; value: string | nu
 const placementIcon = (p?: number) => p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p ? `#${p}` : "—";
 
 export default function TeamPage({ params }: { params: Promise<{ slug: string }> }) {
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useTabParam(TABS);
   const { slug } = use(params);
 
   const { data: team, loading: loadingTeam } = useApi<Team>(`/api/teams/${slug}`);

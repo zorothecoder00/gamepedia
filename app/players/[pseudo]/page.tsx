@@ -1,9 +1,10 @@
 "use client";
-import { useState, use } from "react";
+import { use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
 import GameTag from "../../components/GameTag";
 import { useApi } from "@/hooks/useApi";
+import { useTabParam } from "@/hooks/useTabParam";
 
 interface Player {
   pseudo: string; name?: string | null; firstName?: string; lastName?: string;
@@ -39,7 +40,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const placementIcon = (p?: number) => p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p ? `#${p}` : "—";
 
 export default function PlayerPage({ params }: { params: Promise<{ pseudo: string }> }) {
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useTabParam(TABS);
   const { pseudo } = use(params);
 
   const { data: player, loading: loadingPlayer } = useApi<Player>(`/api/players/${encodeURIComponent(pseudo)}`);

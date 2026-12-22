@@ -1,9 +1,10 @@
 "use client";
-import { useState, use } from "react";
+import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
 import { useApi } from "@/hooks/useApi";
+import { useTabParam } from "@/hooks/useTabParam";
 
 // ─── Couleurs par slug (pas de champ color en base) ──────────
 const GAME_COLORS: Record<string, string> = {
@@ -65,7 +66,7 @@ function Stat({ label, value, color }: { label: string; value: string | number; 
 }
 
 export default function GamePage({ params }: { params: Promise<{ slug: string }> }) {
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useTabParam(TABS);
   const { slug } = use(params);
 
   const { data: game, loading: loadingGame }         = useApi<Game>(`/api/games/${slug}`);
