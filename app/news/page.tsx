@@ -34,7 +34,7 @@ export default function NewsPage() {
   const { data: articles, meta, loading } = useApi<Article[]>(
     `/api/articles?${params.toString()}`, [category, gameFilter, page],
   );
-  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games");
+  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games?grouped=true");
 
   const featured = articles?.[0];
   const rest = articles?.slice(1) ?? [];

@@ -2,7 +2,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useApi } from "@/hooks/useApi";
+import { FOOTBALL_SERIES } from "@/lib/game-series";
+import type { CatalogGame } from "@/lib/games";
 import GeneralRankingCard from "../components/GeneralRankingCard";
+import OpusGallery from "../components/OpusGallery";
 
 interface RankingEntry {
   id: string; rank: number; totalPoints: number; wins: number;
@@ -26,6 +29,7 @@ const RANK_COLORS = ["var(--accent-gold)", "#b0b0c0", "#cd7f32"];
 export default function RankingsPage() {
   const { data, loading } = useApi<RankingsData>("/api/rankings");
   const rankings = data?.rankings ?? [];
+  const { data: series } = useApi<CatalogGame>(`/api/games/${FOOTBALL_SERIES.slug}`, [], undefined, { silent: true });
 
   return (
     <div className="max-w-[1280px] mx-auto px-6 py-8">
@@ -38,9 +42,16 @@ export default function RankingsPage() {
 
       <GeneralRankingCard />
 
+      {series && series.opuses.length > 0 && (
+        <section className="mb-10">
+          <h2 className="font-bold text-[1.1rem] text-[var(--text-primary)] mb-4">Classement par opus</h2>
+          <OpusGallery opuses={series.opuses} basePath="/rankings" />
+        </section>
+      )}
+
       {loading ? (
         <div className="text-center py-12 text-[var(--text-muted)]">Chargement des classements...</div>
-      ) : rankings.length === 0 ? (
+      ) : rankings.length === 0 ? !series && (
         <div className="text-center py-12 text-[var(--text-muted)]">Aucun classement disponible.</div>
       ) : (
         <div className="grid gap-6 [grid-template-columns:repeat(auto-fill,minmax(380px,1fr))]">

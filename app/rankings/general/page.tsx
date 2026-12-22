@@ -2,13 +2,11 @@
 import Link from "next/link";
 import { useApi } from "@/hooks/useApi";
 import { usePageParam } from "@/hooks/useQueryParam";
+import { shortGameName } from "@/lib/game-series";
 import type { GeneralRankingEntry } from "@/lib/general-ranking";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 const HEADERS = ["Rang", "Joueur", "Points", "Titres", "Top 3", "Tournois", "Opus joués"];
-
-/** "EA Sports FC 25" → "FC 25" */
-const shortName = (name: string) => name.replace("EA Sports ", "");
 
 export default function GeneralRankingPage() {
   const [page, setPage] = usePageParam();
@@ -65,7 +63,7 @@ export default function GeneralRankingPage() {
                           href={`/rankings/${g.slug}`}
                           className="text-[0.7rem] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-secondary)] no-underline whitespace-nowrap hover:border-[var(--border-bright)]"
                         >
-                          {shortName(g.name)}
+                          {shortGameName(g.name)}
                         </Link>
                       ))}
                     </div>

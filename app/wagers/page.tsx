@@ -42,7 +42,7 @@ export default function WagersPage() {
     [tab, gameFilter, page, isAuthenticated],
   );
 
-  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games");
+  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games?grouped=true");
 
   return (
     <div className="max-w-[1280px] mx-auto px-6 py-8">

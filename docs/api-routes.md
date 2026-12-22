@@ -46,9 +46,9 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 
 | Méthode | Route | Description |
 |---------|-------|-------------|
-| `GET` | `/api/games` | Lister tous les jeux actifs |
+| `GET` | `/api/games` | Lister tous les jeux actifs (`?grouped=true` : une entrée par série, ex. EA FC / FIFA) |
 | `POST` | `/api/games` | Ajouter un jeu (admin) |
-| `GET` | `/api/games/[slug]` | Détails d'un jeu |
+| `GET` | `/api/games/[slug]` | Détails d'un jeu, ou d'une série avec ses opus (`ea-fc`) |
 | `PATCH` | `/api/games/[slug]` | Mettre à jour un jeu (admin) |
 | `DELETE` | `/api/games/[slug]` | Désactiver un jeu (admin) |
 | `GET` | `/api/games/[slug]/tournaments` | Tournois de ce jeu |
@@ -174,7 +174,7 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 
 | Méthode | Route | Description |
 |---------|-------|-------------|
-| `GET` | `/api/articles` | Lister les articles publiés |
+| `GET` | `/api/articles` | Lister les articles publiés (filtres : tag, game — jeu ou série, reconnu dans les tags) |
 | `POST` | `/api/articles` | Créer un article (mod/admin) |
 | `GET` | `/api/articles/[slug]` | Lire un article |
 | `PATCH` | `/api/articles/[slug]` | Modifier un article (mod/admin) |

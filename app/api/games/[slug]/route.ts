@@ -3,6 +3,7 @@ import { db } from "@/lib/prisma";
 import { ok, notFound, unauthorized, forbidden, handleApiError, serverError } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
 import { countGamePlayers } from "@/lib/game-players";
+import { getSeriesGame } from "@/lib/games";
 import { parseBody, gameUpdateSchema } from "@/lib/validation";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -10,12 +11,15 @@ type Params = { params: Promise<{ slug: string }> };
 export async function GET(_request: NextRequest, { params }: Params) {
   try {
     const { slug } = await params;
+    const series = await getSeriesGame(slug);
+    if (series) return ok(series);
+
     const game = await db.game.findUnique({
       where: { slug },
       include: { _count: { select: { tournamentGames: true } } },
     });
     if (!game) return notFound("Jeu introuvable");
-    return ok({ ...game, playerCount: await countGamePlayers(game.id) });
+    return ok({ ...game, tournamentCount: game._count.tournamentGames, playerCount: await countGamePlayers([game.id]), opuses: [] });
   } catch {
     return serverError();
   }

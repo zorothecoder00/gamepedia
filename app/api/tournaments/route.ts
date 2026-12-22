@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { resolveGameIds } from "@/lib/games";
 import { parseBody, tournamentCreateSchema } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -13,10 +14,12 @@ export async function GET(request: NextRequest) {
     const tier = sp.get("tier") ?? undefined;
     const year = sp.get("year") ? Number(sp.get("year")) : undefined;
 
+    const gameIds = game ? await resolveGameIds(game) : null;
+
     const where = {
       ...(status && { status: status as never }),
       ...(tier && { tier: tier as never }),
-      ...(game && { games: { some: { game: { slug: game } } } }),
+      ...(gameIds && { games: { some: { gameId: { in: gameIds } } } }),
       ...(year && {
         startDate: {
           gte: new Date(`${year}-01-01`),

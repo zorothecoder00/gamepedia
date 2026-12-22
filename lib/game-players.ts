@@ -58,10 +58,21 @@ export function aggregateGamePlayers(participations: GameParticipation[]): GameP
     );
 }
 
-export async function getGamePlayers(gameId: string): Promise<GamePlayer[]> {
+/** Participations aux tournois d'un ou plusieurs jeux (tous les opus d'une série). */
+const inGames = (gameIds: string[]) => ({ tournament: { games: { some: { gameId: { in: gameIds } } } } });
+
+/** Filtre Prisma : joueurs ayant participé, en solo ou en équipe, à un tournoi de ces jeux. */
+export const playsGames = (gameIds: string[]) => ({
+  OR: [
+    { soloTournamentEntries: { some: inGames(gameIds) } },
+    { teamMemberships: { some: { isActive: true, team: { tournamentParticipations: { some: inGames(gameIds) } } } } },
+  ],
+});
+
+export async function getGamePlayers(gameIds: string[]): Promise<GamePlayer[]> {
   const player = { select: { id: true, pseudo: true, city: true, isVerified: true } };
   const participations = await db.tournamentParticipant.findMany({
-    where: { tournament: { games: { some: { gameId } } } },
+    where: inGames(gameIds),
     select: {
       tournamentId: true,
       finalPlacement: true,
@@ -72,20 +83,12 @@ export async function getGamePlayers(gameId: string): Promise<GamePlayer[]> {
   return aggregateGamePlayers(participations);
 }
 
-/** Nombre de joueurs d'un jeu — même définition que getGamePlayers. */
-export function countGamePlayers(gameId: string): Promise<number> {
-  const inGame = { tournament: { games: { some: { gameId } } } };
-  return db.player.count({
-    where: {
-      OR: [
-        { soloTournamentEntries: { some: inGame } },
-        { teamMemberships: { some: { isActive: true, team: { tournamentParticipations: { some: inGame } } } } },
-      ],
-    },
-  });
+/** Nombre de joueurs distincts — même définition que getGamePlayers. */
+export function countGamePlayers(gameIds: string[]): Promise<number> {
+  return db.player.count({ where: playsGames(gameIds) });
 }
 
 /** Ajoute `playerCount` à chaque jeu. */
 export function withPlayerCounts<T extends { id: string }>(games: T[]): Promise<(T & { playerCount: number })[]> {
-  return Promise.all(games.map(async (g) => ({ ...g, playerCount: await countGamePlayers(g.id) })));
+  return Promise.all(games.map(async (g) => ({ ...g, playerCount: await countGamePlayers([g.id]) })));
 }

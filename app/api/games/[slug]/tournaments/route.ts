@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
+import { resolveGameIds } from "@/lib/games";
 import { paginated, notFound, serverError, getPagination } from "@/lib/api";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -10,11 +11,11 @@ export async function GET(request: NextRequest, { params }: Params) {
     const { page, limit, skip } = getPagination(request.nextUrl.searchParams);
     const status = request.nextUrl.searchParams.get("status") ?? undefined;
 
-    const game = await db.game.findUnique({ where: { slug }, select: { id: true } });
-    if (!game) return notFound("Jeu introuvable");
+    const gameIds = await resolveGameIds(slug);
+    if (gameIds.length === 0) return notFound("Jeu introuvable");
 
     const where = {
-      games: { some: { gameId: game.id } },
+      games: { some: { gameId: { in: gameIds } } },
       ...(status && { status: status as never }),
     };
 
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         orderBy: { startDate: "desc" },
         select: {
           id: true, name: true, slug: true, tier: true, status: true, startDate: true, endDate: true, prizePool: true,
+          games: { where: { gameId: { in: gameIds } }, select: { game: { select: { name: true } } } },
           participants: {
             where: { finalPlacement: 1 },
             select: { player: { select: { pseudo: true } }, team: { select: { name: true } } },
@@ -35,8 +37,9 @@ export async function GET(request: NextRequest, { params }: Params) {
       db.tournament.count({ where }),
     ]);
 
-    const data = tournaments.map(({ participants, ...t }) => ({
+    const data = tournaments.map(({ participants, games, ...t }) => ({
       ...t,
+      games: games.map((g) => g.game.name),
       winner: participants.map((p) => p.player?.pseudo ?? p.team?.name).filter(Boolean).join(" & ") || null,
     }));
 

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { resolveGameIds } from "@/lib/games";
 import { parseBody, teamCreateSchema } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -14,11 +15,13 @@ export async function GET(request: NextRequest) {
     // ?all=true → inclut les équipes désactivées (usage admin)
     const all = sp.get("all") === "true";
 
+    const gameIds = game ? await resolveGameIds(game) : null;
+
     const where = {
       ...(all ? {} : { isActive: true }),
       ...(region && { region: { contains: region, mode: "insensitive" as const } }),
       ...(search && { name: { contains: search, mode: "insensitive" as const } }),
-      ...(game && { members: { some: { player: { gameProfiles: { some: { game: { slug: game } } } } } } }),
+      ...(gameIds && { members: { some: { player: { gameProfiles: { some: { gameId: { in: gameIds } } } } } } }),
     };
 
     const [teams, total] = await Promise.all([

@@ -18,6 +18,7 @@ import {
   hasGameProfile,
   DEFAULT_COMMISSION_RATE,
 } from "@/lib/wagers";
+import { resolveGameIds } from "@/lib/games";
 import { parseBody, wagerCreateSchema, wagerStatusQuerySchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -47,9 +48,10 @@ export async function GET(request: NextRequest) {
       if (!playerId) return unauthorized();
     }
 
+    const gameIds = game ? await resolveGameIds(game) : null;
     const where = {
       ...(status && { status }),
-      ...(game && { game: { slug: game } }),
+      ...(gameIds && { gameId: { in: gameIds } }),
       ...(playerId
         ? { OR: [{ challengerId: playerId }, { opponentId: playerId }] }
         : { visibility: "PUBLIC" as const, status: "OPEN" as const }),

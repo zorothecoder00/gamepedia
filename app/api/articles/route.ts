@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { tagMatchesGame } from "@/lib/game-series";
 import { parseBody, articleCreateSchema } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -12,9 +13,19 @@ export async function GET(request: NextRequest) {
     // ?status=all|draft|published (défaut : published, usage public)
     const status = sp.get("status") ?? "published";
 
+    // ?game=ea-fc : un article est relié à un jeu par ses tags, saisis librement.
+    // On retient donc, parmi les tags existants, ceux qui désignent ce jeu.
+    const game = sp.get("game");
+    const gameTags = game
+      ? (await db.article.findMany({ select: { tags: true } })).flatMap((a) => a.tags).filter((t) => tagMatchesGame(t, game))
+      : null;
+
     const where = {
       ...(status === "all" ? {} : { isPublished: status !== "draft" }),
-      ...(tag && { tags: { has: tag } }),
+      AND: [
+        ...(tag ? [{ tags: { has: tag } }] : []),
+        ...(gameTags ? [{ tags: { hasSome: [...new Set(gameTags)] } }] : []),
+      ],
     };
 
     const [articles, total] = await Promise.all([

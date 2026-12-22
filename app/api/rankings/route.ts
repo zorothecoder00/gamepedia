@@ -1,12 +1,17 @@
 import { db } from "@/lib/prisma";
 import { ok, serverError } from "@/lib/api";
+import { seriesOf } from "@/lib/game-series";
 
+// GET /api/rankings — top 5 de chaque jeu. Les séries (EA FC / FIFA) ont leur
+// propre classement général : /api/rankings/general.
 export async function GET() {
   try {
-    const games = await db.game.findMany({
+    const allGames = await db.game.findMany({
       where: { isActive: true },
       select: { id: true, name: true, slug: true },
     });
+
+    const games = allGames.filter((g) => !seriesOf(g.slug));
 
     const rankings = await Promise.all(
       games.map(async (game) => {

@@ -2,9 +2,13 @@
 import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import GameCover from "../../components/GameCover";
+import OpusGallery from "../../components/OpusGallery";
 import TierBadge from "../../components/TierBadge";
 import { useApi } from "@/hooks/useApi";
 import { useTabParam } from "@/hooks/useTabParam";
+import { findSeries, seriesOf, shortGameName } from "@/lib/game-series";
+import type { CatalogGame } from "@/lib/games";
 
 // ─── Couleurs par slug (pas de champ color en base) ──────────
 const GAME_COLORS: Record<string, string> = {
@@ -22,24 +26,18 @@ function getGameColor(slug: string) {
 
 // ─── Types ────────────────────────────────────────────────────
 
-interface Game {
-  id: string; slug: string; name: string; genre: string; format: string;
-  platforms: string[]; description: string; logo: string | null;
-  publisher?: string;
-  playerCount: number;
-  _count: { tournamentGames: number };
-}
-
 interface Tournament {
   id: string; slug: string; name: string;
   tier: "S" | "A" | "B" | "C";
   status: "UPCOMING" | "ONGOING" | "COMPLETED" | "CANCELLED";
   startDate: string; prizePool?: number; currency?: string;
   winner: string | null;
+  /** Opus joués, utiles sur la page d'une série. */
+  games: string[];
 }
 
 interface RankingEntry {
-  id: string; rank: number; totalPoints: number; wins: number;
+  id?: string; rank: number; totalPoints: number; wins: number;
   player?: { pseudo: string; city?: string };
   team?: { name: string; tag: string; slug: string };
 }
@@ -73,11 +71,14 @@ function Stat({ label, value, color }: { label: string; value: string | number; 
 export default function GamePage({ params }: { params: Promise<{ slug: string }> }) {
   const [activeTab, setActiveTab] = useTabParam(TABS);
   const { slug } = use(params);
+  // La page est soit celle d'une série (ea-fc), soit celle d'un jeu ou d'un opus
+  const isSeries = findSeries(slug) !== undefined;
+  const parentSeries = seriesOf(slug);
 
-  const { data: game, loading: loadingGame }         = useApi<Game>(`/api/games/${slug}`);
-  const { data: tournaments, loading: loadingTournaments } = useApi<Tournament[]>(`/api/games/${slug}/tournaments`);
+  const { data: game, loading: loadingGame }         = useApi<CatalogGame>(`/api/games/${slug}`);
+  const { data: tournaments, loading: loadingTournaments } = useApi<Tournament[]>(`/api/games/${slug}/tournaments?limit=100`);
   const { data: rankings, loading: loadingRankings } = useApi<RankingEntry[]>(
-    activeTab === 1 ? `/api/rankings/${slug}?limit=100` : null, [activeTab],
+    activeTab === 1 ? `/api/rankings/${isSeries ? "general" : slug}?limit=100` : null, [activeTab],
   );
   const { data: players, loading: loadingPlayers }   = useApi<Player[]>(
     activeTab === 3 ? `/api/games/${slug}/players?limit=100` : null, [activeTab],
@@ -103,16 +104,27 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
         style={{ background: `linear-gradient(180deg, ${color}20 0%, var(--bg-primary) 100%)` }}
       >
         <div className="max-w-[1280px] mx-auto">
+          {parentSeries && (
+            <div className="flex gap-1.5 items-center mb-5 text-[0.8rem]">
+              <Link href="/games" className="text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)]">Jeux</Link>
+              <span className="text-[var(--border-bright)]">›</span>
+              <Link href={`/games/${parentSeries.slug}`} className="text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)]">{parentSeries.name}</Link>
+              <span className="text-[var(--border-bright)]">›</span>
+              <span className="text-[var(--text-secondary)]">{shortGameName(game.name)}</span>
+            </div>
+          )}
           <div className="flex items-end gap-6 flex-wrap">
-            <div
+            {!isSeries && game.coverImage ? (
+              <GameCover name={game.name} src={game.coverImage} className="w-36 sm:w-44 shrink-0 shadow-[0_12px_32px_rgba(0,0,0,0.5)]" />
+            ) : !isSeries && <div
               className="w-20 h-20 rounded-2xl flex items-center justify-center text-[2.5rem] shrink-0 overflow-hidden"
               style={{ background: `${color}18`, border: `2px solid ${color}44` }}
             >
               {game.logo
                 ? <Image src={game.logo} alt={game.name} width={56} height={56} className="object-contain" unoptimized />
                 : "🎮"}
-            </div>
-            <div className="flex-1">
+            </div>}
+            <div className="flex-1 min-w-[240px]">
               <div className="flex items-center gap-3 flex-wrap mb-1">
                 <h1 className="text-[1.75rem] font-black text-[var(--text-primary)]">{game.name}</h1>
                 <span
@@ -124,8 +136,9 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
               </div>
               <p className="text-[0.9rem] text-[var(--text-secondary)] mb-3">{game.description}</p>
               <div className="flex gap-6 flex-wrap">
+                {isSeries && <Stat label="Opus" value={game.opuses.length} color="var(--text-primary)" />}
                 <Stat label="Joueurs"  value={game.playerCount}          color={color} />
-                <Stat label="Tournois" value={game._count.tournamentGames} color="var(--accent-gold)" />
+                <Stat label="Tournois" value={game.tournamentCount} color="var(--accent-gold)" />
                 <Stat label="Format"   value={game.format}                 color="var(--text-secondary)" />
                 {game.publisher && <Stat label="Éditeur" value={game.publisher} color="var(--text-secondary)" />}
               </div>
@@ -158,6 +171,12 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
       <div className="max-w-[1280px] mx-auto px-6 py-8">
 
         {/* Vue d'ensemble */}
+        {activeTab === 0 && isSeries && (
+          <section className="mb-10">
+            <h2 className="font-bold text-[1.1rem] text-[var(--text-primary)] mb-4">Tous les opus</h2>
+            <OpusGallery opuses={game.opuses} basePath="/games" />
+          </section>
+        )}
         {activeTab === 0 && (
           <div className="grid grid-cols-2 gap-8">
             {[
@@ -180,6 +199,7 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
                         >
                           <div className="font-semibold text-sm text-[var(--text-primary)]">{t.name}</div>
                           <div className="text-[0.75rem] text-[var(--text-muted)] mt-1">
+                            {isSeries && t.games.length > 0 && `${t.games.map(shortGameName).join(", ")} · `}
                             {upcoming ? "Début : " : ""}{new Date(t.startDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                           </div>
                           {!upcoming && (
@@ -210,7 +230,7 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
         {/* Classement */}
         {activeTab === 1 && (
           <div>
-            <h2 className="font-bold text-[1.1rem] text-[var(--text-primary)] mb-5">Classement — Saison active</h2>
+            <h2 className="font-bold text-[1.1rem] text-[var(--text-primary)] mb-5">{isSeries ? "Classement général — tous les opus" : "Classement — Saison active"}</h2>
             {loadingRankings ? (
               <p className="text-[var(--text-muted)]">Chargement...</p>
             ) : !rankings || rankings.length === 0 ? (
@@ -231,7 +251,7 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
                       const city = entry.player?.city ?? "";
                       const href = entry.player ? `/players/${entry.player.pseudo}` : `/teams/${entry.team?.slug}`;
                       return (
-                        <tr key={entry.id} className={i < rankings.length - 1 ? "border-b border-[var(--border)]" : ""}>
+                        <tr key={entry.id ?? name} className={i < rankings.length - 1 ? "border-b border-[var(--border)]" : ""}>
                           <td className="px-4 py-3.5 text-sm">
                             {entry.rank === 1 ? "🥇 1" : entry.rank === 2 ? "🥈 2" : entry.rank === 3 ? "🥉 3" : (
                               <span className="font-semibold" style={{ color }}>#{entry.rank}</span>
@@ -270,6 +290,7 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
                         <div>
                           <div className="font-semibold text-[0.9rem] text-[var(--text-primary)]">{t.name}</div>
                           <div className="text-[0.75rem] text-[var(--text-muted)]">
+                            {isSeries && t.games.length > 0 && `${t.games.map(shortGameName).join(", ")} · `}
                             {new Date(t.startDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                           </div>
                         </div>

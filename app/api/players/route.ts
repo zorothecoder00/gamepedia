@@ -3,6 +3,8 @@ import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
 import { parseBody, playerCreateSchema } from "@/lib/validation";
+import { playsGames } from "@/lib/game-players";
+import { resolveGameIds } from "@/lib/games";
 import { normalizeSearch, playerSearchRank } from "@/lib/player-search";
 
 const LIST_SELECT = {
@@ -23,9 +25,12 @@ export async function GET(request: NextRequest) {
     const game = sp.get("game") ?? undefined;
     const city = sp.get("city")?.trim();
 
-    const where = {
-      ...(game && { gameProfiles: { some: { game: { slug: game } } } }),
-    };
+    // Joueurs ayant un profil sur ce jeu ou ayant participé à l'un de ses
+    // tournois (les imports de tournois ne créent pas de profil de jeu).
+    const gameIds = game ? await resolveGameIds(game) : null;
+    const where = gameIds
+      ? { OR: [{ gameProfiles: { some: { gameId: { in: gameIds } } } }, playsGames(gameIds)] }
+      : {};
 
     // Recherche (pseudo principal, autres pseudos, nom) et ville : comparées ici
     // plutôt qu'en SQL pour ignorer accents, espaces et ponctuation.

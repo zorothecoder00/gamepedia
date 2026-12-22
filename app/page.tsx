@@ -4,13 +4,16 @@
 
 import Link from "next/link";
 import { db } from "@/lib/prisma";
-import { withPlayerCounts } from "@/lib/game-players";
+import { getCatalog, type CatalogGame } from "@/lib/games";
+import { FOOTBALL_SERIES, groupGames } from "@/lib/game-series";
+import { getGeneralRanking } from "@/lib/general-ranking";
+import GameCover from "./components/GameCover";
 
 // ─── Métadonnées visuelles des jeux (couleur + icône) ────────
 const GAME_META: Record<string, { color: string; icon: string }> = {
   "valorant":          { color: "#e63030", icon: "🎯" },
   "free-fire":         { color: "#ff8c00", icon: "🔥" },
-  "fifa-25":           { color: "#00c44a", icon: "⚽" },
+  "ea-fc":             { color: "#00c44a", icon: "⚽" },
   "mobile-legends":    { color: "#ffcc00", icon: "⚔️" },
   "cs2":               { color: "#e3a04f", icon: "💥" },
   "pubg-mobile":       { color: "#f5c518", icon: "🪖" },
@@ -98,14 +101,6 @@ const STATUS_STYLES: Record<string, { dot: string; text: string; label: string }
 
 type StatItem = { value: string; label: string };
 
-type GameItem = {
-  id: string;
-  name: string;
-  slug: string;
-  genre: string | null;
-  playerCount: number;
-};
-
 type TournamentItem = {
   id: string;
   name: string;
@@ -132,6 +127,7 @@ type RankingPlayerItem = {
 
 type GameRanking = {
   game: { name: string; slug: string };
+  href: string;
   top: RankingPlayerItem[];
 };
 
@@ -289,7 +285,7 @@ function HeroSection({ stats }: { stats: StatItem[] }) {
   );
 }
 
-function GamesSection({ games }: { games: GameItem[] }) {
+function GamesSection({ games }: { games: CatalogGame[] }) {
   return (
     <section className="py-20 bg-[var(--bg-secondary)]">
       <div className="max-w-7xl mx-auto px-6">
@@ -309,6 +305,7 @@ function GamesSection({ games }: { games: GameItem[] }) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {games.map((g) => {
               const meta = getGameMeta(g.slug);
+              if (g.opuses.length > 0) return <SeriesTile key={g.slug} game={g} color={meta.color} />;
               return (
                 <Link
                   key={g.slug}
@@ -337,6 +334,34 @@ function GamesSection({ games }: { games: GameItem[] }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** Une série occupe toute la largeur : ses jaquettes, du dernier opus au plus ancien. */
+function SeriesTile({ game, color }: { game: CatalogGame; color: string }) {
+  return (
+    <Link
+      href={`/games/${game.slug}`}
+      className="col-span-full rounded-2xl p-5 transition-all duration-200 hover:-translate-y-1 bg-[var(--bg-card)] border border-[var(--border)]"
+    >
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {game.opuses.map((o) => (
+          <GameCover key={o.slug} name={o.name} src={o.coverImage} className="w-28 sm:w-32 shrink-0" />
+        ))}
+      </div>
+      <div className="mt-4 flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h3 className="font-black text-lg text-[var(--text-primary)]">{game.name}</h3>
+          <p className="text-xs mt-0.5 text-[var(--text-secondary)]">
+            {game.opuses.length} opus · {game.tournamentCount} tournoi{game.tournamentCount !== 1 ? "s" : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-1 text-xs font-semibold" style={{ color }}>
+          <IconUsers size={12} />
+          {game.playerCount} joueur{game.playerCount !== 1 ? "s" : ""}
+        </div>
+      </div>
+    </Link>
   );
 }
 
@@ -429,7 +454,7 @@ function RankingsSection({ rankings }: { rankings: GameRanking[] }) {
         <div className="flex items-center justify-between mb-10">
           <div>
             <h2 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">Classements</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">Top joueurs de la saison en cours</p>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">Classement général et saisons en cours</p>
           </div>
           <Link href="/rankings" className="flex items-center gap-1 text-sm font-semibold hover:opacity-80 transition-opacity text-[var(--accent-green)]">
             Classement complet <IconArrow size={14} />
@@ -447,7 +472,7 @@ function RankingsSection({ rankings }: { rankings: GameRanking[] }) {
                     <h3 className="font-bold text-[var(--text-primary)]">{r.game.name}</h3>
                   </div>
                   <Link
-                    href={`/rankings/${r.game.slug}`}
+                    href={r.href}
                     className="text-xs font-semibold hover:opacity-70 transition-opacity"
                     style={{ color: meta.color }}
                   >
@@ -591,7 +616,7 @@ function CtaSection() {
   );
 }
 
-function Footer() {
+function Footer({ games }: { games: CatalogGame[] }) {
   const columns = [
     {
       title: "Plateforme",
@@ -604,12 +629,7 @@ function Footer() {
     },
     {
       title: "Jeux",
-      links: [
-        { href: "/games/valorant",       label: "Valorant"       },
-        { href: "/games/free-fire",      label: "Free Fire"      },
-        { href: "/games/fifa-25",        label: "FIFA 25"        },
-        { href: "/games/mobile-legends", label: "Mobile Legends" },
-      ],
+      links: games.map((g) => ({ href: `/games/${g.slug}`, label: g.name })),
     },
     {
       title: "Informations",
@@ -679,28 +699,22 @@ function Footer() {
 
 export default async function HomePage() {
   // ── Statistiques globales ──────────────────────────────────
-  const [playerCount, tournamentCount, gameCount, prizeAgg] = await Promise.all([
+  const [playerCount, tournamentCount, catalog, prizeAgg] = await Promise.all([
     db.player.count({ where: { isActive: true } }),
     db.tournament.count(),
-    db.game.count({ where: { isActive: true } }),
+    getCatalog(),
     db.tournament.aggregate({ _sum: { prizePool: true } }),
   ]);
 
   const stats: StatItem[] = [
     { value: playerCount.toString(),     label: "Joueurs inscrits"       },
     { value: tournamentCount.toString(), label: "Tournois organisés"     },
-    { value: gameCount.toString(),       label: "Jeux actifs"            },
+    { value: catalog.length.toString(),  label: catalog.length === 1 ? "Jeu actif" : "Jeux actifs" },
     { value: fmtPrize(prizeAgg._sum.prizePool), label: "Prize money distribué" },
   ];
 
   // ── Jeux actifs (max 4 pour la grille) ────────────────────
-  const games = await withPlayerCounts(
-    await db.game.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      take: 4,
-    }),
-  );
+  const games = catalog.slice(0, 4);
 
   // ── Tournois en cours + à venir (ONGOING en premier) ──────
   const [ongoingT, upcomingT] = await Promise.all([
@@ -726,11 +740,16 @@ export default async function HomePage() {
   const tournaments = [...ongoingT, ...upcomingT].slice(0, 3);
 
   // ── Classements par jeu (saison active) ───────────────────
-  const rankingGames = await db.game.findMany({
+  // D'une série, on ne garde que l'opus du moment : le reste est dans son
+  // classement général, affiché en premier.
+  const activeGames = await db.game.findMany({
     where: { isActive: true },
     select: { id: true, name: true, slug: true },
     orderBy: { name: "asc" },
   });
+
+  const rankingGames = groupGames(activeGames).map((g) => g.games[0]);
+  const general = (await getGeneralRanking()).slice(0, 3);
 
   const rankingsRaw = await Promise.all(
     rankingGames.map(async (game) => {
@@ -748,11 +767,11 @@ export default async function HomePage() {
     }),
   );
 
-  const rankings: GameRanking[] = rankingsRaw
+  const gameRankings: GameRanking[] = rankingsRaw
     .filter((r) => r.entries.length > 0)
-    .slice(0, 3)
     .map((r) => ({
       game: r.game,
+      href: `/rankings/${r.game.slug}`,
       top: r.entries.map((e, i) => ({
         rank:        e.rank ?? i + 1,
         pseudo:      e.player?.pseudo ?? "—",
@@ -761,6 +780,17 @@ export default async function HomePage() {
         wins:        e.wins,
       })),
     }));
+
+  const rankings: GameRanking[] = [
+    ...(general.length > 0
+      ? [{
+          game: { name: `${FOOTBALL_SERIES.name} — Général`, slug: FOOTBALL_SERIES.slug },
+          href: "/rankings/general",
+          top: general.map((e) => ({ rank: e.rank, ...e.player, totalPoints: e.totalPoints, wins: e.wins })),
+        }]
+      : []),
+    ...gameRankings,
+  ].slice(0, 3);
 
   // ── Derniers résultats ─────────────────────────────────────
   const rawMatches = await db.match.findMany({
@@ -810,7 +840,7 @@ export default async function HomePage() {
       {rankings.length > 0 && <RankingsSection rankings={rankings} />}
       {recentMatches.length > 0 && <RecentResultsSection matches={recentMatches} />}
       <CtaSection />
-      <Footer />
+      <Footer games={games} />
     </main>
   );
 }

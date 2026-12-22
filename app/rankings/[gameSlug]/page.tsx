@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useApi } from "@/hooks/useApi";
 import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
+import GameCover from "../../components/GameCover";
 
 // ─── Couleurs par slug (pas de champ color en base) ──────────
 const GAME_COLORS: Record<string, string> = {
@@ -28,7 +29,7 @@ interface RankingEntry {
 }
 
 interface Season { id: string; name: string; isActive: boolean }
-interface Game { name: string; slug: string; logo?: string }
+interface Game { name: string; slug: string; logo?: string | null; coverImage?: string | null }
 
 function MovementBadge({ current, prev }: { current: number; prev?: number }) {
   if (!prev || prev === current) return <span className="text-[0.72rem] text-[var(--text-muted)]">—</span>;
@@ -55,7 +56,7 @@ export default function GameRankingPage({ params }: { params: Promise<{ gameSlug
 
   const { data: entries, meta, loading } = useApi<RankingEntry[]>(rankUrl, [gameSlug, seasonId, page]);
 
-  const game  = gameData ?? { name: gameSlug, slug: gameSlug };
+  const game: Game = gameData ?? { name: gameSlug, slug: gameSlug };
   const color = getGameColor(gameSlug);
 
   const medalIcons = ["🥇", "🥈", "🥉"];
@@ -75,7 +76,9 @@ export default function GameRankingPage({ params }: { params: Promise<{ gameSlug
         style={{ background: `linear-gradient(135deg, ${color}12, var(--bg-primary))`, border: `1px solid ${color}30` }}
       >
         <div className="flex items-center gap-4">
-          {game.logo
+          {game.coverImage
+            ? <GameCover name={game.name} src={game.coverImage} className="w-20 shrink-0" />
+            : game.logo
             ? <Image src={game.logo} alt={game.name} width={40} height={40} className="object-contain" unoptimized />
             : <span className="text-[2.5rem]">🎮</span>}
           <div>

@@ -2,6 +2,7 @@
 import TournamentCard, { TournamentCardData } from "../components/TournamentCard";
 import { useApi } from "@/hooks/useApi";
 import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
+import { groupGames } from "@/lib/game-series";
 
 interface ApiTournament {
   id: string; slug: string; name: string;
@@ -43,6 +44,12 @@ export default function TournamentsPage() {
   );
   const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games");
 
+  // La série entière d'abord, puis chacun de ses opus
+  const gameOptions = groupGames(games ?? []).flatMap(({ series, games: opuses }) => [
+    ...(series ? [{ value: series.slug, label: `${series.name} (tous)` }] : []),
+    ...opuses.map((g) => ({ value: g.slug, label: g.name })),
+  ]);
+
   const toCardData = (t: ApiTournament): TournamentCardData => ({
     slug: t.slug, name: t.name, game: t.games?.[0]?.game.name ?? "—",
     tier: t.tier, status: t.status, startDate: t.startDate, endDate: t.endDate,
@@ -76,7 +83,7 @@ export default function TournamentsPage() {
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl px-5 py-3.5 mb-7 flex gap-3 flex-wrap items-center">
         <span className="text-[0.82rem] text-[var(--text-muted)]">Filtres :</span>
         {[
-          { value: gameFilter, onChange: setGameFilter, placeholder: "Tous les jeux", options: (games ?? []).map((g) => ({ value: g.slug, label: g.name })) },
+          { value: gameFilter, onChange: setGameFilter, placeholder: "Tous les jeux", options: gameOptions },
           { value: tierFilter, onChange: setTierFilter, placeholder: "Tous les tiers", options: TIERS.map((t) => ({ value: t, label: `Tier ${t}` })) },
           { value: yearFilter, onChange: setYearFilter, placeholder: "Toutes les années", options: YEARS.map((y) => ({ value: y, label: y })) },
         ].map((sel, idx) => (

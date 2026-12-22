@@ -39,7 +39,7 @@ export default function PlayersPage() {
   const { data: players, meta, loading } = useApi<ApiPlayer[]>(
     `/api/players?${params.toString()}`,
   );
-  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games");
+  const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games?grouped=true");
 
   const toCardData = (p: ApiPlayer): PlayerCardData => ({
     pseudo: p.pseudo, name: p.name, otherPseudos: otherPseudos(p), city: p.city, isVerified: p.isVerified,

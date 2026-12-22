@@ -7,15 +7,9 @@
 // ============================================================
 
 import { db } from "./prisma";
+import { FOOTBALL_SERIES, opusNumber } from "./game-series";
+import { resolveGameIds } from "./games";
 import { aggregateStandings, average, type StandingAttribution, type StandingParticipant } from "./rankings";
-
-/** Les opus de la série se reconnaissent à leur slug (fifa-23, ea-sports-fc-26…). */
-export const FOOTBALL_SERIES = {
-  OR: [{ slug: { startsWith: "fifa-" } }, { slug: { startsWith: "ea-sports-fc-" } }],
-};
-
-/** fifa-23 → 23, ea-sports-fc-26 → 26 : l'ordre de sortie des opus. */
-const opusNumber = (slug: string) => Number(slug.split("-").pop());
 
 export interface GeneralRankingEntry {
   rank: number;
@@ -62,7 +56,8 @@ export function buildGeneralRanking(
 }
 
 export async function getGeneralRanking(): Promise<GeneralRankingEntry[]> {
-  const inSeries = { games: { some: { game: FOOTBALL_SERIES } }, pointAttributions: { some: {} } };
+  const gameId = { in: await resolveGameIds(FOOTBALL_SERIES.slug) };
+  const inSeries = { games: { some: { gameId } }, pointAttributions: { some: {} } };
 
   const [attributions, participants, tournaments] = await Promise.all([
     db.pointAttribution.findMany({
@@ -77,7 +72,7 @@ export async function getGeneralRanking(): Promise<GeneralRankingEntry[]> {
       where: inSeries,
       select: {
         id: true,
-        games: { where: { game: FOOTBALL_SERIES }, select: { game: { select: { slug: true, name: true } } } },
+        games: { where: { gameId }, select: { game: { select: { slug: true, name: true } } } },
       },
     }),
   ]);
