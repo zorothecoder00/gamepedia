@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { ok, notFound, unauthorized, forbidden, handleApiError } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
-import { isParticipant, opponentOf, notifyPlayer } from "@/lib/wagers";
+import { isParticipant, moveWager, opponentOf, notifyPlayer } from "@/lib/wagers";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,21 +21,18 @@ export async function POST(request: NextRequest, { params }: Params) {
       return forbidden("Les termes ne peuvent être confirmés qu'après acceptation.");
     }
 
-    const isChallenger = wager.challengerId === playerId;
-    const challengerAgreed = isChallenger ? true : wager.challengerAgreed;
-    const opponentAgreed = isChallenger ? wager.opponentAgreed : true;
-    const bothAgreed = challengerAgreed && opponentAgreed;
-
-    const updated = await db.wager.update({
-      where: { id },
-      data: {
-        challengerAgreed,
-        opponentAgreed,
-        ...(bothAgreed && { status: "AWAITING_DEPOSITS" }),
-      },
+    // Chacun n'écrit que son propre accord : deux validations simultanées ne s'écrasent pas
+    const updated = await db.$transaction(async (tx) => {
+      const agreed = await moveWager(
+        tx, id, "ACCEPTED",
+        wager.challengerId === playerId ? { challengerAgreed: true } : { opponentAgreed: true },
+      );
+      return agreed.challengerAgreed && agreed.opponentAgreed
+        ? moveWager(tx, id, "ACCEPTED", { status: "AWAITING_DEPOSITS" })
+        : agreed;
     });
 
-    if (bothAgreed) {
+    if (updated.status === "AWAITING_DEPOSITS") {
       const other = opponentOf(wager, playerId);
       if (other) {
         await notifyPlayer(other, {

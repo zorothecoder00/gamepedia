@@ -8,8 +8,10 @@
 // ============================================================
 
 import { WagerStatus, DepositStatus } from "@prisma/client";
-import type { Player, Wager, WagerReport } from "@prisma/client";
+import type { Player, Prisma, Wager, WagerReport } from "@prisma/client";
 import { db } from "./prisma";
+import { seriesOf } from "./game-series";
+import { resolveGameIds } from "./games";
 
 // ── Constantes ────────────────────────────────────────────────
 
@@ -51,7 +53,7 @@ export const WAGER_TRANSITIONS: Record<WagerStatus, WagerStatus[]> = {
   ONGOING: ["AWAITING_RESULT", "RESULT_REPORTED", "DISPUTED"],
   AWAITING_RESULT: ["RESULT_REPORTED", "DISPUTED"],
   RESULT_REPORTED: ["AWAITING_PAYOUT", "DISPUTED"],
-  DISPUTED: ["AWAITING_PAYOUT", "CANCELLED"],
+  DISPUTED: ["AWAITING_PAYOUT", "CANCELLED"], // décision du staff uniquement
   AWAITING_PAYOUT: ["SETTLED", "DISPUTED"],
   SETTLED: [],
   CANCELLED: [],
@@ -72,9 +74,66 @@ export function assertTransition(from: WagerStatus, to: WagerStatus): void {
   }
 }
 
+/** Statuts depuis lesquels un joueur peut encore annuler le défi. */
+export const CANCELLABLE_STATUSES: WagerStatus[] = ["OPEN", "ACCEPTED", "AWAITING_DEPOSITS"];
+
+/** Statuts depuis lesquels un résultat peut être déclaré (ou corrigé). */
+export const REPORTABLE_STATUSES: WagerStatus[] = ["ONGOING", "AWAITING_RESULT", "RESULT_REPORTED"];
+
+/** Statuts depuis lesquels un joueur peut ouvrir un litige. */
+export const DISPUTABLE_STATUSES: WagerStatus[] = [...REPORTABLE_STATUSES, "AWAITING_PAYOUT"];
+
+/** Erreur Prisma « aucune ligne ne correspond ». */
+export const isNoMatch = (e: unknown) => (e as { code?: string } | null)?.code === "P2025";
+
+/**
+ * Modifie un défi seulement s'il est encore dans l'un des statuts `from`,
+ * en une seule requête : deux actions simultanées ne peuvent pas réussir
+ * toutes les deux. Dans une transaction, verrouille aussi le défi jusqu'à
+ * la fin de celle-ci.
+ */
+export async function moveWager(
+  client: Pick<Tx, "wager">,
+  id: string,
+  from: WagerStatus | WagerStatus[],
+  data: Prisma.WagerUncheckedUpdateInput,
+): Promise<Wager> {
+  try {
+    return await client.wager.update({
+      where: { id, status: { in: Array.isArray(from) ? from : [from] } },
+      data,
+    });
+  } catch (e) {
+    if (isNoMatch(e)) {
+      throw new WagerError("Ce défi vient de changer d'état. Rechargez la page.", 409);
+    }
+    throw e;
+  }
+}
+
+/**
+ * Défi annulé : personne n'est encore remboursé, chaque mise déclarée passe
+ * en REFUND_DUE et l'admin confirmera. Retourne le nombre de mises concernées.
+ */
+export async function markRefundsDue(tx: Pick<Tx, "wagerDeposit">, wagerId: string): Promise<number> {
+  const { count } = await tx.wagerDeposit.updateMany({
+    where: { wagerId, status: { in: ["PENDING", "CONFIRMED"] } },
+    data: { status: "REFUND_DUE" },
+  });
+  return count;
+}
+
+/** Passe en EXPIRED les défis ouverts dont la date limite est dépassée. */
+export async function expireWagers(): Promise<void> {
+  await db.wager.updateMany({
+    where: { status: "OPEN", acceptDeadline: { lt: new Date() } },
+    data: { status: "EXPIRED" },
+  });
+}
+
 // ── Éligibilité ───────────────────────────────────────────────
 
-/** Un joueur a-t-il un profil pour ce jeu ? */
+/** Un joueur a-t-il un profil pour ce jeu, ou pour un autre opus de sa série (EA FC / FIFA) ? */
 export async function hasGameProfile(
   playerId: string,
   gameId: string,
@@ -83,7 +142,16 @@ export async function hasGameProfile(
     where: { playerId_gameId: { playerId, gameId } },
     select: { id: true },
   });
-  return profile !== null;
+  if (profile) return true;
+
+  const game = await db.game.findUnique({ where: { id: gameId }, select: { slug: true } });
+  const series = game && seriesOf(game.slug);
+  if (!series) return false;
+  const sibling = await db.playerGameProfile.findFirst({
+    where: { playerId, gameId: { in: await resolveGameIds(series.slug) } },
+    select: { id: true },
+  });
+  return sibling !== null;
 }
 
 /** Un joueur a-t-il une suspension active ? */
@@ -112,7 +180,13 @@ export async function hasActiveWagers(playerId: string): Promise<boolean> {
   const wager = await db.wager.findFirst({
     where: {
       OR: [{ challengerId: playerId }, { opponentId: playerId }],
-      status: { notIn: TERMINAL_WAGER_STATUSES },
+      AND: {
+        OR: [
+          { status: { notIn: TERMINAL_WAGER_STATUSES } },
+          // Annulé, mais une mise reste à rembourser
+          { deposits: { some: { playerId, status: "REFUND_DUE" } } },
+        ],
+      },
     },
     select: { id: true },
   });
@@ -343,24 +417,44 @@ export function bothDepositsConfirmed(
 
 /**
  * Crée une notification in-app pour un joueur (si lié à un compte user).
- * Silencieux si le joueur n'a pas de compte utilisateur.
+ * Silencieux si le joueur n'a pas de compte utilisateur. Une notification
+ * ratée ne fait jamais échouer l'action, déjà enregistrée à ce stade.
  */
 export async function notifyPlayer(
   playerId: string,
   data: { title: string; message?: string; link?: string },
 ): Promise<void> {
-  const player = await db.player.findUnique({
-    where: { id: playerId },
-    select: { userId: true },
-  });
-  if (!player?.userId) return;
-  await db.notification.create({
-    data: {
-      userId: player.userId,
-      type: "WAGER",
-      title: data.title,
-      message: data.message ?? null,
-      link: data.link ?? null,
-    },
-  });
+  try {
+    const player = await db.player.findUnique({
+      where: { id: playerId },
+      select: { userId: true },
+    });
+    if (!player?.userId) return;
+    await db.notification.create({
+      data: {
+        userId: player.userId,
+        type: "WAGER",
+        title: data.title,
+        message: data.message ?? null,
+        link: data.link ?? null,
+      },
+    });
+  } catch (e) {
+    console.error("Notification de défi non envoyée", e);
+  }
+}
+
+/** Prévient toute l'administration qu'une action l'attend. */
+export async function notifyStaff(data: { title: string; message: string; link: string }): Promise<void> {
+  try {
+    const staff = await db.user.findMany({
+      where: { role: { in: ["ADMIN", "MODERATOR"] }, isActive: true },
+      select: { id: true },
+    });
+    await db.notification.createMany({
+      data: staff.map((u) => ({ userId: u.id, type: "WAGER" as const, ...data })),
+    });
+  } catch (e) {
+    console.error("Notification au staff non envoyée", e);
+  }
 }

@@ -3,7 +3,8 @@ import { WagerStatus, DepositStatus } from "@prisma/client";
 import type { Player, WagerReport, WagerDeposit } from "@prisma/client";
 
 const dbMock = {
-  playerGameProfile: { findUnique: vi.fn() },
+  playerGameProfile: { findUnique: vi.fn(), findFirst: vi.fn() },
+  game: { findUnique: vi.fn().mockResolvedValue({ slug: "autre-jeu" }), findMany: vi.fn() },
   suspension: { findFirst: vi.fn() },
   wager: { findFirst: vi.fn() },
 };
@@ -320,7 +321,12 @@ describe("hasActiveWagers", () => {
     expect(dbMock.wager.findFirst).toHaveBeenCalledWith({
       where: {
         OR: [{ challengerId: "p1" }, { opponentId: "p1" }],
-        status: { notIn: TERMINAL_WAGER_STATUSES },
+        AND: {
+          OR: [
+            { status: { notIn: TERMINAL_WAGER_STATUSES } },
+            { deposits: { some: { playerId: "p1", status: "REFUND_DUE" } } },
+          ],
+        },
       },
       select: { id: true },
     });

@@ -3,13 +3,12 @@ import { db } from "@/lib/prisma";
 import {
   ok,
   created,
-  badRequest,
   unauthorized,
   forbidden,
   handleApiError,
 } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
-import type { PaymentMethodType } from "@prisma/client";
+import { parseBody, payoutMethodCreateSchema } from "@/lib/validation";
 
 type Params = { params: Promise<{ pseudo: string }> };
 
@@ -39,16 +38,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (!user?.player) return unauthorized();
     if (user.player.pseudo !== pseudo) return forbidden();
 
-    const body = await request.json();
-    const { type, label, details, isDefault } = body as {
-      type?: PaymentMethodType;
-      label?: string;
-      details?: unknown;
-      isDefault?: boolean;
-    };
-    if (!type || !label || !details) {
-      return badRequest("type, label et details sont requis.");
-    }
+    const { type, label, details, isDefault } = await parseBody(request, payoutMethodCreateSchema);
 
     const method = await db.$transaction(async (tx) => {
       if (isDefault) {
@@ -62,7 +52,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           playerId: user.player!.id,
           type,
           label,
-          details: details as object,
+          details,
           isDefault: isDefault ?? false,
         },
       });

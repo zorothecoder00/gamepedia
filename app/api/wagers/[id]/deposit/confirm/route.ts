@@ -9,7 +9,7 @@ import {
   handleApiError,
 } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
-import { bothDepositsConfirmed, notifyPlayer } from "@/lib/wagers";
+import { bothDepositsConfirmed, isNoMatch, moveWager, notifyPlayer, WagerError } from "@/lib/wagers";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -37,26 +37,29 @@ export async function POST(request: NextRequest, { params }: Params) {
     const deposit = wager.deposits.find((d) => d.playerId === playerId);
     if (!deposit) return notFound("Dépôt introuvable pour ce joueur.");
 
-    await db.wagerDeposit.update({
-      where: { id: deposit.id },
-      data: {
-        status: "CONFIRMED",
-        confirmedByUserId: user.id,
-        confirmedByName: user.username,
-        confirmedAt: new Date(),
-      },
+    const status = await db.$transaction(async (tx) => {
+      await moveWager(tx, id, "AWAITING_DEPOSITS", { updatedAt: new Date() }); // verrou
+      try {
+        await tx.wagerDeposit.update({
+          where: { id: deposit.id, status: "PENDING" },
+          data: {
+            status: "CONFIRMED",
+            confirmedByUserId: user.id,
+            confirmedByName: user.username,
+            confirmedAt: new Date(),
+          },
+        });
+      } catch (e) {
+        if (isNoMatch(e)) throw new WagerError("Ce dépôt n'est plus en attente de confirmation.", 409);
+        throw e;
+      }
+      const deposits = await tx.wagerDeposit.findMany({ where: { wagerId: id }, select: { status: true } });
+      if (!bothDepositsConfirmed(deposits)) return "AWAITING_DEPOSITS";
+      await moveWager(tx, id, "AWAITING_DEPOSITS", { status: "ONGOING" });
+      return "ONGOING";
     });
 
-    // Recharge l'état des dépôts pour décider du passage en ONGOING
-    const refreshed = await db.wagerDeposit.findMany({
-      where: { wagerId: id },
-      select: { status: true },
-    });
-
-    let status = wager.status as string;
-    if (bothDepositsConfirmed(refreshed)) {
-      await db.wager.update({ where: { id }, data: { status: "ONGOING" } });
-      status = "ONGOING";
+    if (status === "ONGOING") {
       await Promise.all([
         notifyPlayer(wager.challengerId, {
           title: "Le défi commence !",

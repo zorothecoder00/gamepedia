@@ -2,7 +2,9 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { ok, notFound, unauthorized, forbidden, handleApiError } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
-import { isParticipant, opponentOf, assertTransition, notifyPlayer } from "@/lib/wagers";
+import {
+  CANCELLABLE_STATUSES, isParticipant, markRefundsDue, moveWager, opponentOf, WagerError, notifyPlayer, notifyStaff,
+} from "@/lib/wagers";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,28 +16,25 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (!user?.player) return unauthorized();
     const playerId = user.player.id;
 
-    const wager = await db.wager.findUnique({
-      where: { id },
-      include: { deposits: true },
-    });
+    const wager = await db.wager.findUnique({ where: { id } });
     if (!wager) return notFound("Défi introuvable");
     if (!isParticipant(wager, playerId)) return forbidden();
 
-    assertTransition(wager.status, "CANCELLED");
+    if (!CANCELLABLE_STATUSES.includes(wager.status)) {
+      throw new WagerError("Ce défi ne peut plus être annulé. En cas de problème, ouvrez un litige.", 409);
+    }
 
-    await db.$transaction(async (tx) => {
-      // Rembourse les dépôts déjà déclarés/confirmés
-      if (wager.deposits.length > 0) {
-        await tx.wagerDeposit.updateMany({
-          where: { wagerId: id },
-          data: { status: "REFUNDED" },
-        });
-      }
-      await tx.wager.update({
-        where: { id },
-        data: { status: "CANCELLED" },
-      });
+    const refundsDue = await db.$transaction(async (tx) => {
+      await moveWager(tx, id, CANCELLABLE_STATUSES, { status: "CANCELLED" });
+      return markRefundsDue(tx, id);
     });
+    if (refundsDue > 0) {
+      await notifyStaff({
+        title: "Mise à rembourser",
+        message: `Le défi « ${wager.title} » a été annulé : ${refundsDue} dépôt(s) à traiter.`,
+        link: "/admin/wagers",
+      });
+    }
 
     const other = opponentOf(wager, playerId);
     if (other) {

@@ -19,6 +19,7 @@ const dbMock = {
   wagerDeposit: model(),
   player: model(),
   notification: model(),
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(dbMock)),
 };
 
 vi.mock("@/lib/prisma", () => ({ db: dbMock }));
@@ -118,7 +119,7 @@ describe("POST /api/wagers/[id]/deposit/confirm", () => {
 
     expect(res.status).toBe(200);
     expect(json.data.wagerStatus).toBe("AWAITING_DEPOSITS");
-    expect(dbMock.wager.update).not.toHaveBeenCalled();
+    expect(dbMock.wager.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: { status: "ONGOING" } }));
   });
 
   it("bascule le défi en ONGOING et notifie les deux joueurs quand les deux dépôts sont confirmés", async () => {
@@ -138,7 +139,10 @@ describe("POST /api/wagers/[id]/deposit/confirm", () => {
 
     expect(res.status).toBe(200);
     expect(json.data.wagerStatus).toBe("ONGOING");
-    expect(dbMock.wager.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { status: "ONGOING" } });
+    expect(dbMock.wager.update).toHaveBeenCalledWith({
+      where: { id: "w1", status: { in: ["AWAITING_DEPOSITS"] } },
+      data: { status: "ONGOING" },
+    });
     expect(dbMock.notification.create).toHaveBeenCalledTimes(2);
   });
 });

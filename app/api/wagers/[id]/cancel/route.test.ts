@@ -18,7 +18,8 @@ const dbMock = {
   wager: model(),
   wagerDeposit: model(),
   player: model(),
-  notification: model(),
+  notification: { ...model(), createMany: vi.fn() },
+  user: model(),
   $transaction: vi.fn(),
 };
 dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
@@ -50,6 +51,8 @@ const awaitingDepositsWager = {
 beforeEach(() => {
   vi.clearAllMocks();
   dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
+  dbMock.wagerDeposit.updateMany.mockResolvedValue({ count: 0 });
+  dbMock.user.findMany.mockResolvedValue([{ id: "staff-1" }]);
 });
 
 describe("POST /api/wagers/[id]/cancel", () => {
@@ -73,9 +76,9 @@ describe("POST /api/wagers/[id]/cancel", () => {
     expect(res.status).toBe(403);
   });
 
-  it("refuse d'annuler un défi déjà réglé (transition invalide, 409)", async () => {
+  it.each(["SETTLED", "DISPUTED", "ONGOING", "AWAITING_PAYOUT"])("refuse d'annuler un défi %s (409)", async (status) => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
-    dbMock.wager.findUnique.mockResolvedValue({ ...openWagerNoDeposits, status: "SETTLED" });
+    dbMock.wager.findUnique.mockResolvedValue({ ...openWagerNoDeposits, status });
     const res = await POST(makeRequest("http://localhost/api/wagers/w1/cancel", {}), withParams("w1"));
     expect(res.status).toBe(409);
     expect(dbMock.wager.update).not.toHaveBeenCalled();
@@ -90,22 +93,27 @@ describe("POST /api/wagers/[id]/cancel", () => {
 
     expect(res.status).toBe(200);
     expect(json.data.status).toBe("CANCELLED");
-    expect(dbMock.wagerDeposit.updateMany).not.toHaveBeenCalled();
-    expect(dbMock.wager.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { status: "CANCELLED" } });
+    expect(dbMock.notification.createMany).not.toHaveBeenCalled();
+    expect(dbMock.wager.update).toHaveBeenCalledWith({
+      where: { id: "w1", status: { in: ["OPEN", "ACCEPTED", "AWAITING_DEPOSITS"] } },
+      data: { status: "CANCELLED" },
+    });
   });
 
-  it("annule un défi avec dépôts : rembourse les dépôts et notifie l'adversaire", async () => {
+  it("annule un défi avec dépôts : mises à rembourser, staff et adversaire notifiés", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
     dbMock.wager.findUnique.mockResolvedValue(awaitingDepositsWager);
+    dbMock.wagerDeposit.updateMany.mockResolvedValue({ count: 1 });
     dbMock.player.findUnique.mockResolvedValue({ userId: "user-opponent" });
 
     const res = await POST(makeRequest("http://localhost/api/wagers/w1/cancel", {}), withParams("w1"));
 
     expect(res.status).toBe(200);
     expect(dbMock.wagerDeposit.updateMany).toHaveBeenCalledWith({
-      where: { wagerId: "w1" },
-      data: { status: "REFUNDED" },
+      where: { wagerId: "w1", status: { in: ["PENDING", "CONFIRMED"] } },
+      data: { status: "REFUND_DUE" },
     });
+    expect(dbMock.notification.createMany).toHaveBeenCalledTimes(1);
     expect(dbMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ userId: "user-opponent" }) }),
     );

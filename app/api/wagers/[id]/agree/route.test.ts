@@ -18,6 +18,7 @@ const dbMock = {
   wager: model(),
   player: model(),
   notification: model(),
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(dbMock)),
 };
 
 vi.mock("@/lib/prisma", () => ({ db: dbMock }));
@@ -78,8 +79,8 @@ describe("POST /api/wagers/[id]/agree", () => {
 
     expect(res.status).toBe(200);
     expect(dbMock.wager.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
-      data: { challengerAgreed: true, opponentAgreed: false },
+      where: { id: "w1", status: { in: ["ACCEPTED"] } },
+      data: { challengerAgreed: true },
     });
     expect(dbMock.notification.create).not.toHaveBeenCalled();
   });
@@ -87,20 +88,18 @@ describe("POST /api/wagers/[id]/agree", () => {
   it("bascule en AWAITING_DEPOSITS et notifie l'adversaire quand les deux ont confirmé", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "opponent-1" } });
     dbMock.wager.findUnique.mockResolvedValue({ ...acceptedWager, challengerAgreed: true });
-    dbMock.wager.update.mockResolvedValue({
-      ...acceptedWager,
-      challengerAgreed: true,
-      opponentAgreed: true,
-      status: "AWAITING_DEPOSITS",
-    });
+    const agreed = { ...acceptedWager, challengerAgreed: true, opponentAgreed: true };
+    dbMock.wager.update
+      .mockResolvedValueOnce(agreed)
+      .mockResolvedValueOnce({ ...agreed, status: "AWAITING_DEPOSITS" });
     dbMock.player.findUnique.mockResolvedValue({ userId: "user-challenger" });
 
     const res = await POST(makeRequest("http://localhost/api/wagers/w1/agree", {}), withParams("w1"));
 
     expect(res.status).toBe(200);
     expect(dbMock.wager.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
-      data: { challengerAgreed: true, opponentAgreed: true, status: "AWAITING_DEPOSITS" },
+      where: { id: "w1", status: { in: ["ACCEPTED"] } },
+      data: { status: "AWAITING_DEPOSITS" },
     });
     expect(dbMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({

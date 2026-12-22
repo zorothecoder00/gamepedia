@@ -13,10 +13,10 @@ import { getAuthUser } from "@/lib/auth";
 import {
   isParticipant,
   resolveReports,
-  markWagerPlayed,
-  markWagerWon,
+  moveWager,
   notifyPlayer,
-  canTransition,
+  notifyStaff,
+  REPORTABLE_STATUSES,
   WagerError,
 } from "@/lib/wagers";
 import { parseBody, wagerReportSchema } from "@/lib/validation";
@@ -42,14 +42,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     });
     if (!wager) return notFound("Défi introuvable");
     if (!isParticipant(wager, playerId)) return forbidden();
-    // RESULT_REPORTED est un cas particulier : un joueur peut modifier sa
-    // propre déclaration tant que l'adversaire n'a pas encore déclaré la
-    // sienne (pas de changement de statut dans ce cas, donc hors de la
-    // machine à états WAGER_TRANSITIONS qui ne modélise que les vraies
-    // transitions de statut).
-    const canReport =
-      wager.status === "RESULT_REPORTED" || canTransition(wager.status, "RESULT_REPORTED");
-    if (!canReport) {
+    // RESULT_REPORTED est inclus : un joueur peut corriger sa déclaration
+    // tant que l'adversaire n'a pas déclaré la sienne.
+    if (!REPORTABLE_STATUSES.includes(wager.status)) {
       throw new WagerError("Le résultat ne peut pas être déclaré à ce stade.", 409);
     }
 
@@ -58,70 +53,65 @@ export async function POST(request: NextRequest, { params }: Params) {
       return badRequest("claimedWinnerId doit être l'un des deux participants.");
     }
 
-    // Enregistre / met à jour la déclaration de ce joueur
-    await db.wagerReport.upsert({
-      where: { wagerId_reporterId: { wagerId: id, reporterId: playerId } },
-      create: {
-        wagerId: id,
-        reporterId: playerId,
-        claimedWinnerId,
-        proofUrl: proofUrl ?? null,
-        note: note ?? null,
-      },
-      update: { claimedWinnerId, proofUrl: proofUrl ?? null, note: note ?? null },
-    });
+    const participants = [wager.challengerId, wager.opponentId].filter((p) => p !== null);
 
-    const reports = await db.wagerReport.findMany({ where: { wagerId: id } });
-    const resolution = resolveReports(reports);
+    const { nextStatus, winnerId } = await db.$transaction(async (tx) => {
+      // Verrouille le défi : deux déclarations simultanées sont traitées l'une après l'autre
+      await moveWager(tx, id, REPORTABLE_STATUSES, { status: "RESULT_REPORTED" });
 
-    const participants = [wager.challengerId, wager.opponentId].filter(
-      Boolean,
-    ) as string[];
+      const declaration = { claimedWinnerId, proofUrl: proofUrl ?? null, note: note ?? null };
+      await tx.wagerReport.upsert({
+        where: { wagerId_reporterId: { wagerId: id, reporterId: playerId } },
+        create: { wagerId: id, reporterId: playerId, ...declaration },
+        update: declaration,
+      });
 
-    let nextStatus = "RESULT_REPORTED";
+      const resolution = resolveReports(await tx.wagerReport.findMany({ where: { wagerId: id } }));
+      if (!resolution.complete) return { nextStatus: "RESULT_REPORTED", winnerId: null };
 
-    await db.$transaction(async (tx) => {
-      if (!resolution.complete) {
-        await tx.wager.update({
-          where: { id },
-          data: { status: "RESULT_REPORTED" },
-        });
-        return;
-      }
       if (resolution.agree && resolution.winnerId) {
         // Accord : on désigne le vainqueur et on attend le versement admin
-        nextStatus = "AWAITING_PAYOUT";
-        await tx.wager.update({
-          where: { id },
-          data: { status: "AWAITING_PAYOUT", winnerId: resolution.winnerId },
-        });
-        await markWagerPlayed(tx, participants);
-        await markWagerWon(tx, resolution.winnerId);
-      } else {
-        // Désaccord : litige automatique
-        nextStatus = "DISPUTED";
-        await tx.wager.update({ where: { id }, data: { status: "DISPUTED" } });
-        await tx.wagerDispute.upsert({
-          where: { wagerId: id },
-          create: {
-            wagerId: id,
-            openedById: playerId,
-            reason: "Déclarations de résultat contradictoires.",
-          },
-          update: {},
-        });
+        await moveWager(tx, id, "RESULT_REPORTED", { status: "AWAITING_PAYOUT", winnerId: resolution.winnerId });
+        return { nextStatus: "AWAITING_PAYOUT", winnerId: resolution.winnerId };
       }
+
+      // Désaccord : litige automatique
+      await moveWager(tx, id, "RESULT_REPORTED", { status: "DISPUTED" });
+      await tx.wagerDispute.upsert({
+        where: { wagerId: id },
+        create: { wagerId: id, openedById: playerId, reason: "Déclarations de résultat contradictoires." },
+        update: {},
+      });
+      return { nextStatus: "DISPUTED", winnerId: null };
     });
 
     // Notifications hors transaction
-    if (nextStatus === "AWAITING_PAYOUT" && resolution.winnerId) {
-      await notifyPlayer(resolution.winnerId, {
+    const other = participants.find((p) => p !== playerId);
+    if (nextStatus === "AWAITING_PAYOUT" && winnerId) {
+      await notifyStaff({
+        title: "Gains à verser",
+        message: `Le défi « ${wager.title} » est terminé.`,
+        link: "/admin/wagers",
+      });
+      await notifyPlayer(winnerId, {
         title: "Vous avez gagné le défi !",
         message: "Le versement de vos gains est en cours de traitement.",
         link: `/wagers/${id}`,
       });
-    } else if (nextStatus === "RESULT_REPORTED") {
-      const other = participants.find((p) => p !== playerId);
+    } else if (nextStatus === "DISPUTED") {
+      await notifyStaff({
+        title: "Litige à trancher",
+        message: `Résultats contradictoires sur « ${wager.title} ».`,
+        link: "/admin/disputes",
+      });
+      if (other) {
+        await notifyPlayer(other, {
+          title: "Litige ouvert",
+          message: "Vos déclarations se contredisent : l'administration va trancher.",
+          link: `/wagers/${id}`,
+        });
+      }
+    } else {
       if (other) {
         await notifyPlayer(other, {
           title: "Résultat à confirmer",

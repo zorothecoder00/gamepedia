@@ -114,7 +114,7 @@ describe("POST /api/wagers/[id]/accept", () => {
 
     expect(res.status).toBe(200);
     expect(dbMock.wager.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
+      where: { id: "w1", status: { in: ["OPEN"] } },
       data: expect.objectContaining({ opponentId: "opponent-1", status: "ACCEPTED" }),
     });
     expect(dbMock.notification.create).toHaveBeenCalledWith(
@@ -122,5 +122,22 @@ describe("POST /api/wagers/[id]/accept", () => {
         data: expect.objectContaining({ userId: "user-challenger", type: "WAGER" }),
       }),
     );
+  });
+
+  it("refuse un défi dont la date limite est dépassée et le passe en EXPIRED", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: makeOpponent() });
+    dbMock.wager.findUnique.mockResolvedValue({ ...openWager, acceptDeadline: new Date(Date.now() - 1000) });
+    const res = await POST(makeRequest("http://localhost/api/wagers/w1/accept", {}), withParams("w1"));
+    expect(res.status).toBe(409);
+    expect(dbMock.wager.update).toHaveBeenCalledTimes(1);
+    expect(dbMock.wager.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "EXPIRED" } }));
+  });
+
+  it("409 si un autre joueur a accepté entre-temps", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: makeOpponent() });
+    dbMock.wager.findUnique.mockResolvedValue(openWager);
+    dbMock.wager.update.mockRejectedValueOnce({ code: "P2025" });
+    const res = await POST(makeRequest("http://localhost/api/wagers/w1/accept", {}), withParams("w1"));
+    expect(res.status).toBe(409);
   });
 });

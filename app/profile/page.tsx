@@ -9,7 +9,7 @@ import GameTag from "@/app/components/GameTag";
 import { useApi } from "@/hooks/useApi";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethodType } from "@/app/wagers/wager-ui";
+import { PAYMENT_METHODS, PAYMENT_METHOD_FIELDS, PAYMENT_METHOD_LABELS, type PaymentMethodType } from "@/app/wagers/wager-ui";
 import PlayerClaimPicker, { type ClaimCandidate } from "@/app/components/PlayerClaimPicker";
 import { useTabParam } from "@/hooks/useTabParam";
 
@@ -53,32 +53,6 @@ interface PayoutMethod {
 }
 
 const TABS = ["Mon profil", "Palmarès", "Achievements", "Mes moyens de paiement", "Paramètres"];
-
-// Champs de coordonnées attendus par type de moyen de réception
-const METHOD_FIELDS: Record<PaymentMethodType, { key: string; label: string; placeholder?: string }[]> = {
-  MOBILE_MONEY: [
-    { key: "operator",   label: "Opérateur",        placeholder: "Moov Money / T-Money" },
-    { key: "phone",      label: "Numéro",           placeholder: "+228 90 00 00 00" },
-    { key: "holderName", label: "Nom du titulaire" },
-  ],
-  WESTERN_UNION: [
-    { key: "receiverName", label: "Nom du bénéficiaire" },
-    { key: "city",         label: "Ville" },
-    { key: "country",      label: "Pays", placeholder: "Togo" },
-  ],
-  BANK_TRANSFER: [
-    { key: "bankName",    label: "Banque" },
-    { key: "accountName", label: "Titulaire du compte" },
-    { key: "iban",        label: "IBAN / N° de compte" },
-  ],
-  BANK_CARD: [
-    { key: "cardHolder", label: "Titulaire de la carte" },
-    { key: "cardNumber", label: "Numéro de carte" },
-  ],
-  OTHER: [
-    { key: "info", label: "Coordonnées", placeholder: "Décrivez comment vous payer" },
-  ],
-};
 
 const emptyPayoutForm = {
   type: "MOBILE_MONEY" as PaymentMethodType,
@@ -213,7 +187,7 @@ export default function ProfilePage() {
   const handleAddPayout = async () => {
     if (!payoutForm.label.trim()) { toast.error("Le libellé est requis."); return; }
     const details: Record<string, string> = {};
-    for (const f of METHOD_FIELDS[payoutForm.type]) {
+    for (const f of PAYMENT_METHOD_FIELDS[payoutForm.type]) {
       const v = payoutForm.details[f.key]?.trim();
       if (v) details[f.key] = v;
     }
@@ -587,7 +561,7 @@ export default function ProfilePage() {
                       </div>
                       <div className="flex flex-wrap gap-x-6 gap-y-1 pt-2 border-t border-[var(--border)]">
                         {Object.entries(m.details).map(([k, v]) => {
-                          const field = METHOD_FIELDS[m.type]?.find((f) => f.key === k);
+                          const field = PAYMENT_METHOD_FIELDS[m.type]?.find((f) => f.key === k);
                           return (
                             <div key={k} className="text-xs">
                               <span className="text-[var(--text-muted)]">{field?.label ?? k} : </span>
@@ -624,7 +598,7 @@ export default function ProfilePage() {
                   onChange={(v) => setPayoutForm((f) => ({ ...f, label: v }))}
                 />
 
-                {METHOD_FIELDS[payoutForm.type].map((field) => (
+                {PAYMENT_METHOD_FIELDS[payoutForm.type].map((field) => (
                   <div key={field.key} className="mb-4">
                     <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">{field.label}</label>
                     <input

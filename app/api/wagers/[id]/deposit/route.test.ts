@@ -17,6 +17,9 @@ function model() {
 const dbMock = {
   wager: model(),
   wagerDeposit: model(),
+  user: model(),
+  notification: { createMany: vi.fn() },
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(dbMock)),
 };
 
 vi.mock("@/lib/prisma", () => ({ db: dbMock }));
@@ -40,6 +43,7 @@ const validBody = { methodType: "MOBILE_MONEY" };
 beforeEach(() => {
   vi.clearAllMocks();
   (checkRateLimit as ReturnType<typeof vi.fn>).mockReturnValue(true);
+  dbMock.user.findMany.mockResolvedValue([{ id: "staff-1" }]);
 });
 
 describe("POST /api/wagers/[id]/deposit", () => {
@@ -85,6 +89,15 @@ describe("POST /api/wagers/[id]/deposit", () => {
     expect(res.status).toBe(400);
   });
 
+  it("refuse de redéclarer un dépôt déjà confirmé (409)", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
+    dbMock.wager.findUnique.mockResolvedValue(awaitingDepositsWager);
+    dbMock.wagerDeposit.findUnique.mockResolvedValueOnce({ status: "CONFIRMED" });
+    const res = await POST(makeRequest("http://localhost/api/wagers/w1/deposit", validBody), withParams("w1"));
+    expect(res.status).toBe(409);
+    expect(dbMock.wagerDeposit.upsert).not.toHaveBeenCalled();
+  });
+
   it("enregistre le dépôt pour le montant exact de la mise convenue", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
     dbMock.wager.findUnique.mockResolvedValue(awaitingDepositsWager);
@@ -93,6 +106,7 @@ describe("POST /api/wagers/[id]/deposit", () => {
     const res = await POST(makeRequest("http://localhost/api/wagers/w1/deposit", validBody), withParams("w1"));
 
     expect(res.status).toBe(200);
+    expect(dbMock.notification.createMany).toHaveBeenCalledTimes(1);
     expect(dbMock.wagerDeposit.upsert).toHaveBeenCalledWith({
       where: { wagerId_playerId: { wagerId: "w1", playerId: "challenger-1" } },
       create: expect.objectContaining({ amount: 500, methodType: "MOBILE_MONEY", status: "PENDING" }),

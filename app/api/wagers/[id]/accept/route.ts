@@ -6,7 +6,9 @@ import {
   assertCanWager,
   assertSameGameEligibility,
   assertTransition,
+  moveWager,
   notifyPlayer,
+  WagerError,
 } from "@/lib/wagers";
 
 type Params = { params: Promise<{ id: string }> };
@@ -31,16 +33,17 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     assertTransition(wager.status, "ACCEPTED");
+    if (wager.acceptDeadline && wager.acceptDeadline < new Date()) {
+      await moveWager(db, id, "OPEN", { status: "EXPIRED" });
+      throw new WagerError("La date limite pour accepter ce défi est dépassée.", 409);
+    }
     await assertCanWager(player);
     await assertSameGameEligibility(wager.challengerId, player.id, wager.gameId);
 
-    const updated = await db.wager.update({
-      where: { id },
-      data: {
-        opponentId: player.id,
-        status: "ACCEPTED",
-        acceptedAt: new Date(),
-      },
+    const updated = await moveWager(db, id, "OPEN", {
+      opponentId: player.id,
+      status: "ACCEPTED",
+      acceptedAt: new Date(),
     });
 
     await notifyPlayer(wager.challengerId, {

@@ -9,7 +9,9 @@ import {
   handleApiError,
 } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
-import { isParticipant, assertTransition } from "@/lib/wagers";
+import {
+  DISPUTABLE_STATUSES, isParticipant, assertTransition, moveWager, notifyPlayer, notifyStaff, opponentOf, WagerError,
+} from "@/lib/wagers";
 import { parseBody, wagerDisputeSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -27,22 +29,38 @@ export async function POST(request: NextRequest, { params }: Params) {
       return tooManyRequests();
     }
 
-    const wager = await db.wager.findUnique({ where: { id } });
+    const wager = await db.wager.findUnique({ where: { id }, include: { dispute: true } });
     if (!wager) return notFound("Défi introuvable");
     if (!isParticipant(wager, playerId)) return forbidden();
     assertTransition(wager.status, "DISPUTED");
+    if (wager.dispute?.status === "RESOLVED") {
+      throw new WagerError("Ce litige a déjà été tranché par l'administration.", 409);
+    }
 
     const { reason } = await parseBody(request, wagerDisputeSchema);
 
     const dispute = await db.$transaction(async (tx) => {
-      const d = await tx.wagerDispute.upsert({
+      await moveWager(tx, id, DISPUTABLE_STATUSES, { status: "DISPUTED", winnerId: null });
+      return tx.wagerDispute.upsert({
         where: { wagerId: id },
         create: { wagerId: id, openedById: playerId, reason },
         update: { reason, status: "OPEN" },
       });
-      await tx.wager.update({ where: { id }, data: { status: "DISPUTED" } });
-      return d;
     });
+
+    await notifyStaff({
+      title: "Litige à trancher",
+      message: `${user.player.pseudo} conteste le défi « ${wager.title} ».`,
+      link: "/admin/disputes",
+    });
+    const other = opponentOf(wager, playerId);
+    if (other) {
+      await notifyPlayer(other, {
+        title: "Litige ouvert",
+        message: `${user.player.pseudo} a ouvert un litige sur « ${wager.title} ».`,
+        link: `/wagers/${id}`,
+      });
+    }
 
     return created(dispute);
   } catch (e) {

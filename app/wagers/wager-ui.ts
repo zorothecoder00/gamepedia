@@ -60,6 +60,32 @@ export const PAYMENT_METHODS: PaymentMethodType[] = [
   "OTHER",
 ];
 
+// Champs de coordonnées attendus par type de moyen de paiement
+export const PAYMENT_METHOD_FIELDS: Record<PaymentMethodType, { key: string; label: string; placeholder?: string }[]> = {
+  MOBILE_MONEY: [
+    { key: "operator",   label: "Opérateur",        placeholder: "Moov Money / T-Money" },
+    { key: "phone",      label: "Numéro",           placeholder: "+228 90 00 00 00" },
+    { key: "holderName", label: "Nom du titulaire" },
+  ],
+  WESTERN_UNION: [
+    { key: "receiverName", label: "Nom du bénéficiaire" },
+    { key: "city",         label: "Ville" },
+    { key: "country",      label: "Pays", placeholder: "Togo" },
+  ],
+  BANK_TRANSFER: [
+    { key: "bankName",    label: "Banque" },
+    { key: "accountName", label: "Titulaire du compte" },
+    { key: "iban",        label: "IBAN / N° de compte" },
+  ],
+  BANK_CARD: [
+    { key: "cardHolder", label: "Titulaire de la carte" },
+    { key: "cardNumber", label: "Numéro de carte" },
+  ],
+  OTHER: [
+    { key: "info", label: "Coordonnées", placeholder: "Décrivez comment vous payer" },
+  ],
+};
+
 /** Formate un montant dans la devise (XOF sans décimale par défaut). */
 export function formatMoney(amount: number, currency = "XOF"): string {
   const n = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(

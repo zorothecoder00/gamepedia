@@ -7,6 +7,9 @@ import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
 import { WagerStatusBadge } from "@/app/components/WagerCard";
 import GameTag from "@/app/components/GameTag";
+import PayoutMethodList, { type PaymentCoordinates } from "@/app/components/PayoutMethodList";
+import type { GameProfile } from "@/app/components/GameProfileManager";
+import WagerOnboarding, { canWager } from "../WagerOnboarding";
 import {
   WagerStatus,
   PaymentMethodType,
@@ -29,7 +32,7 @@ interface Deposit {
   playerId: string;
   amount: number;
   methodType: PaymentMethodType;
-  status: "PENDING" | "CONFIRMED" | "REFUNDED";
+  status: "PENDING" | "CONFIRMED" | "REFUND_DUE" | "REFUNDED" | "REJECTED";
   reference?: string | null;
   proofUrl?: string | null;
 }
@@ -72,13 +75,11 @@ interface WagerDetail {
   reports: Report[];
   dispute?: Dispute | null;
   payout?: Payout | null;
+  winnerPayoutMethods?: PaymentCoordinates[];
+  acceptDeadline?: string | null;
 }
 
-interface PaymentAccount {
-  id: string;
-  type: PaymentMethodType;
-  label: string;
-  details: Record<string, unknown>;
+interface PaymentAccount extends PaymentCoordinates {
   instructions?: string | null;
 }
 
@@ -90,7 +91,8 @@ export default function WagerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { me, player, isAuthenticated } = useAuth();
+  const { me, player, isAuthenticated, refetch: refetchAuth } = useAuth();
+  const { data: profiles, refetch: refetchProfiles } = useApi<GameProfile[]>(player ? "/api/game-profiles" : null);
 
   const {
     data: wager,
@@ -104,7 +106,7 @@ export default function WagerDetailPage({
   const isOpponent = !!viewerId && wager?.opponentId === viewerId;
   const isParticipant = isChallenger || isOpponent;
 
-  if (loading) {
+  if (loading && !wager) {
     return (
       <div className="min-h-[50vh] grid place-items-center text-[var(--text-muted)]">
         Chargement...
@@ -182,6 +184,12 @@ export default function WagerDetailPage({
           />
         </div>
 
+        {wager.status === "OPEN" && wager.acceptDeadline && (
+          <p className="mt-4 text-[0.8rem] text-[var(--text-muted)]">
+            À accepter avant le {new Date(wager.acceptDeadline).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}.
+          </p>
+        )}
+
         {wager.terms && (
           <div className="mt-5 pt-4 border-t border-[var(--border)]">
             <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">
@@ -234,6 +242,13 @@ export default function WagerDetailPage({
           </Link>{" "}
           pour participer.
         </div>
+      ) : !player && !isStaff ? (
+        <p className="text-center py-6 text-[var(--text-muted)] text-sm">
+          Il faut un profil joueur pour participer.{" "}
+          <Link href="/profile" className="text-[var(--accent-green)]">Rattacher mon compte</Link>
+        </p>
+      ) : player && wager.status === "OPEN" && !isChallenger && profiles && !(canWager(player) && profiles.length > 0) ? (
+        <WagerOnboarding player={player} onChange={() => { refetchAuth(); refetchProfiles(); }} />
       ) : (
         <ActionZone
           wager={wager}
@@ -336,6 +351,7 @@ function ActionZone({
   const status = wager.status;
   const canAcceptOpen =
     status === "OPEN" &&
+    !!viewerId &&
     !isChallenger &&
     (!wager.opponentId || wager.opponentId === viewerId);
   const myAgreed = isChallenger ? wager.challengerAgreed : wager.opponentAgreed;
@@ -386,7 +402,7 @@ function ActionZone({
 
       {/* Suivi des dépôts (participants + staff) */}
       {(isParticipant || isStaff) &&
-        ["AWAITING_DEPOSITS", "ONGOING"].includes(status) &&
+        ["AWAITING_DEPOSITS", "ONGOING", "CANCELLED"].includes(status) &&
         wager.deposits.length > 0 && (
           <DepositTracker
             wager={wager}
@@ -431,7 +447,7 @@ function ActionZone({
       {["OPEN", "ACCEPTED", "AWAITING_DEPOSITS"].includes(status) &&
         isParticipant && (
           <button
-            onClick={() => run(cancel)}
+            onClick={() => { if (confirm("Annuler ce défi ?")) run(cancel); }}
             disabled={cancel.loading}
             className="self-start text-[0.82rem] text-[var(--accent-red)] hover:underline bg-transparent border-none cursor-pointer disabled:opacity-50"
           >
@@ -453,7 +469,7 @@ function DepositSection({
   myDeposit?: Deposit;
   onDone: () => void;
 }) {
-  const { data: accounts } = useApi<PaymentAccount[]>("/api/admin/payment-accounts", []);
+  const { data: accounts } = useApi<PaymentAccount[]>("/api/payment-accounts", []);
   const [methodType, setMethodType] = useState<PaymentMethodType>("MOBILE_MONEY");
   const [reference, setReference] = useState("");
   const [proofUrl, setProofUrl] = useState("");
@@ -471,7 +487,7 @@ function DepositSection({
 
   return (
     <ActionCard title="Déposer votre mise">
-      {myDeposit && myDeposit.status !== "REFUNDED" ? (
+      {myDeposit?.status === "PENDING" || myDeposit?.status === "CONFIRMED" ? (
         <p className="text-[0.85rem] text-[var(--accent-green)]">
           {myDeposit.status === "CONFIRMED"
             ? "✓ Votre dépôt a été confirmé par l'administration."
@@ -479,6 +495,11 @@ function DepositSection({
         </p>
       ) : (
         <>
+          {myDeposit?.status === "REJECTED" && (
+            <p className="text-[0.85rem] text-[var(--accent-red)] mb-3">
+              L&apos;administration n&apos;a pas reçu votre dépôt. Vérifiez la référence, puis déclarez-le à nouveau.
+            </p>
+          )}
           <p className="text-[0.85rem] text-[var(--text-secondary)] mb-3">
             Envoyez {formatMoney(wager.stakeAmount, wager.currency)} sur l&apos;un
             des comptes ci-dessous, puis déclarez votre dépôt.
@@ -597,6 +618,12 @@ function DepositTracker({
           >
             <span className="text-[0.85rem] text-[var(--text-primary)] font-medium">
               {nameOf(d.playerId)}
+              {isStaff && (
+                <span className="block text-[0.74rem] font-normal text-[var(--text-muted)]">
+                  Référence : {d.reference ?? "non fournie"}
+                  {d.proofUrl && <> · <a href={d.proofUrl} target="_blank" rel="noopener noreferrer" className="text-[var(--accent-green)]">Preuve</a></>}
+                </span>
+              )}
             </span>
             <span className="flex items-center gap-3">
               <span
@@ -612,7 +639,11 @@ function DepositTracker({
                   ? "Confirmé"
                   : d.status === "REFUNDED"
                     ? "Remboursé"
-                    : "En attente"}
+                    : d.status === "REFUND_DUE"
+                      ? "Remboursement en attente"
+                      : d.status === "REJECTED"
+                        ? "Non reçu"
+                        : "En attente"}
               </span>
               {isStaff && d.status === "PENDING" && (
                 <button
@@ -822,6 +853,9 @@ function PayoutSection({
         — à reverser : {formatMoney(preview.payout, wager.currency)} (commission{" "}
         {formatMoney(preview.commission, wager.currency)}).
       </p>
+      <div className="mb-3">
+        <PayoutMethodList methods={wager.winnerPayoutMethods ?? []} empty="Ce joueur n'a enregistré aucun moyen de réception : contactez-le." />
+      </div>
       <div className="grid gap-3 md:grid-cols-2 mb-3">
         <select
           value={methodType}

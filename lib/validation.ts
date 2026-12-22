@@ -83,27 +83,51 @@ export const accountDeleteSchema = z.object({
 
 const paymentMethodType = z.enum(["MOBILE_MONEY", "BANK_CARD", "WESTERN_UNION", "BANK_TRANSFER", "OTHER"]);
 
+/** Lien affiché aux autres joueurs et au staff : http(s) uniquement. */
+const proofUrl = z.string().url().max(500).regex(/^https?:\/\//i, "Lien http(s) attendu").optional();
+
 export const wagerCreateSchema = z.object({
   gameId: z.string().min(1),
   opponentId: z.string().min(1).optional(),
-  stakeAmount: z.number().positive(),
+  stakeAmount: z.number().int("La mise doit être un nombre entier.").positive(),
   title: z.string().min(3).max(120),
   terms: z.string().max(2000).optional(),
   visibility: z.enum(["PUBLIC", "PRIVATE"]).optional(),
-  commissionRate: z.number().min(0).max(100).optional(),
-  acceptDeadline: z.string().optional(),
-  playByDate: z.string().optional(),
+  // La commission n'est volontairement pas acceptée ici : c'est la plateforme qui la fixe
+  acceptDeadline: z.iso.datetime().optional(),
+  playByDate: z.iso.datetime().optional(),
+}).refine((w) => w.visibility !== "PRIVATE" || w.opponentId, {
+  path: ["opponentId"],
+  message: "Un défi privé doit désigner un adversaire.",
+});
+
+export const wagerConsentSchema = z.object({
+  acceptedCgu: z.literal(true),
+  isAdult: z.literal(true),
+});
+
+export const gameProfileCreateSchema = z.object({
+  gameSlug: z.string().min(1).max(80),
+  inGameName: z.string().trim().max(60).optional(),
 });
 
 export const wagerDepositSchema = z.object({
   methodType: paymentMethodType,
-  proofUrl: z.string().url().optional(),
+  proofUrl,
   reference: z.string().max(200).optional(),
 });
 
+export const wagerPayoutSchema = z.object({
+  methodType: paymentMethodType,
+  proofUrl,
+  note: z.string().max(1000).optional(),
+});
+
+export const depositActionSchema = z.object({ action: z.enum(["REFUNDED", "REJECTED"]) });
+
 export const wagerReportSchema = z.object({
   claimedWinnerId: z.string().min(1),
-  proofUrl: z.string().url().optional(),
+  proofUrl,
   note: z.string().max(1000).optional(),
 });
 
@@ -123,8 +147,15 @@ export const paymentAccountCreateSchema = z.object({
   instructions: z.string().max(2000).optional(),
 });
 
+export const paymentAccountUpdateSchema = z.object({ isActive: z.boolean() });
+
+export const payoutMethodCreateSchema = paymentAccountCreateSchema
+  .omit({ instructions: true })
+  .extend({ isDefault: z.boolean().optional() });
+
 export const disputeResolveSchema = z.object({
-  resolvedWinnerId: z.string().min(1),
+  // null : pas de vainqueur (match nul ou non joué), les deux mises sont remboursées
+  resolvedWinnerId: z.string().min(1).nullable(),
   resolution: z.string().min(3).max(1000),
 });
 

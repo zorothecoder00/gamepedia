@@ -72,8 +72,8 @@ export default function AdminDisputesPage() {
         Litiges des paris
       </h1>
       <p className="text-[0.95rem] text-[var(--text-secondary)] mb-8">
-        Arbitrez les défis contestés. La décision désigne le vainqueur et
-        débloque le versement.
+        Arbitrez les défis contestés : désignez le vainqueur, ou remboursez les
+        deux mises si le match est nul ou n&apos;a pas été joué.
       </p>
 
       {loading ? (
@@ -105,7 +105,7 @@ function DisputeCard({
   onResolved: () => void;
 }) {
   const { wager } = dispute;
-  const [resolvedWinnerId, setResolvedWinnerId] = useState("");
+  const [resolvedWinnerId, setResolvedWinnerId] = useState<string | null>("");
   const [resolution, setResolution] = useState("");
   const resolve = useMutation(
     `/api/admin/disputes/${dispute.id}/resolve`,
@@ -121,14 +121,15 @@ function DisputeCard({
         ? wager.opponent?.pseudo ?? "Adversaire"
         : "?";
 
-  const parties = [wager.challenger, wager.opponent].filter(Boolean) as {
-    id: string;
-    pseudo: string;
-  }[];
+  const outcomes: { id: string | null; label: string }[] = [
+    { id: wager.challengerId, label: wager.challenger.pseudo },
+    ...(wager.opponent ? [{ id: wager.opponent.id, label: wager.opponent.pseudo }] : []),
+    { id: null, label: "Aucun : rembourser les deux" },
+  ];
 
   const submit = async () => {
-    if (!resolvedWinnerId) {
-      toast.error("Désignez le vainqueur.");
+    if (resolvedWinnerId === "") {
+      toast.error("Choisissez une issue.");
       return;
     }
     if (!resolution.trim()) {
@@ -217,11 +218,11 @@ function DisputeCard({
           Désigner le vainqueur
         </span>
         <div className="flex gap-2 my-2 flex-wrap">
-          {parties.map((p) => {
+          {outcomes.map((p) => {
             const selected = resolvedWinnerId === p.id;
             return (
               <button
-                key={p.id}
+                key={p.label}
                 onClick={() => setResolvedWinnerId(p.id)}
                 className={`px-4 py-2 rounded-lg border text-sm cursor-pointer transition-colors ${
                   selected
@@ -229,7 +230,7 @@ function DisputeCard({
                     : "bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border)]"
                 }`}
               >
-                {p.pseudo}
+                {p.label}
               </button>
             );
           })}

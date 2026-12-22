@@ -37,6 +37,8 @@ const admin = { id: "admin-1", username: "root", role: "ADMIN" };
 const awaitingPayoutWager = {
   id: "w1",
   status: "AWAITING_PAYOUT",
+  challengerId: "challenger-1",
+  opponentId: "opponent-1",
   winnerId: "challenger-1",
   stakeAmount: 1000,
   commissionRate: 10,
@@ -108,6 +110,7 @@ describe("POST /api/wagers/[id]/payout", () => {
   it("calcule le montant net (mise×2 - commission), règle le défi et notifie le vainqueur", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue(admin);
     dbMock.wager.findUnique.mockResolvedValue(awaitingPayoutWager);
+    dbMock.wager.update.mockResolvedValue(awaitingPayoutWager);
     dbMock.wagerPayout.create.mockResolvedValue({ id: "payout-1", amount: 1800, commission: 200 });
     dbMock.player.findUnique.mockResolvedValue({ userId: "user-winner" });
 
@@ -130,8 +133,17 @@ describe("POST /api/wagers/[id]/payout", () => {
       }),
     });
     expect(dbMock.wager.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
+      where: { id: "w1", status: { in: ["AWAITING_PAYOUT"] } },
       data: { status: "SETTLED", settledAt: expect.any(Date) },
+    });
+    // Statistiques comptées ici, une seule fois par défi
+    expect(dbMock.player.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["challenger-1", "opponent-1"] } },
+      data: { wagersPlayed: { increment: 1 } },
+    });
+    expect(dbMock.player.update).toHaveBeenCalledWith({
+      where: { id: "challenger-1" },
+      data: { wagersWon: { increment: 1 } },
     });
     expect(dbMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ userId: "user-winner" }) }),

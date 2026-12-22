@@ -11,7 +11,7 @@ const navLinks = [
   { href: "/players", label: "Joueurs" },
   { href: "/teams", label: "Équipes" },
   { href: "/rankings", label: "Classements" },
-  { href: "/wagers", label: "Paris" },
+  // "/wagers" (Paris) volontairement masqué tant que la fonction n'est pas ouverte au public
   { href: "/news", label: "Actualités" },
 ];
 

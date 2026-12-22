@@ -12,18 +12,19 @@ import { getAuthUser, isStaff } from "@/lib/auth";
 import { parseBody, paymentAccountCreateSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-// GET /api/admin/payment-accounts — comptes où déposer (visibles aux joueurs connectés)
+// GET /api/admin/payment-accounts — tous les comptes de dépôt (les joueurs passent par /api/payment-accounts)
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request);
     if (!user) return unauthorized();
+
+    if (!isStaff(user.role)) return forbidden("Réservé à l'administration.");
 
     if (!checkRateLimit(`payment-accounts-list:${user.id}`, 30, 60_000)) {
       return tooManyRequests();
     }
 
     const accounts = await db.platformPaymentAccount.findMany({
-      where: { isActive: true },
       orderBy: { createdAt: "asc" },
     });
     return ok(accounts);

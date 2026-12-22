@@ -17,6 +17,9 @@ function model() {
 const dbMock = {
   wager: model(),
   wagerDispute: model(),
+  player: model(),
+  user: model(),
+  notification: { ...model(), createMany: vi.fn() },
   $transaction: vi.fn(),
 };
 dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
@@ -40,6 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
   (checkRateLimit as ReturnType<typeof vi.fn>).mockReturnValue(true);
+  dbMock.user.findMany.mockResolvedValue([{ id: "staff-1" }]);
 });
 
 describe("POST /api/wagers/[id]/dispute", () => {
@@ -93,6 +97,18 @@ describe("POST /api/wagers/[id]/dispute", () => {
     expect(dbMock.wagerDispute.upsert).not.toHaveBeenCalled();
   });
 
+  it("refuse de rouvrir un litige déjà tranché (409)", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
+    dbMock.wager.findUnique.mockResolvedValue({
+      ...ongoingWager, status: "AWAITING_PAYOUT", dispute: { status: "RESOLVED" },
+    });
+    const res = await POST(
+      makeRequest("http://localhost/api/wagers/w1/dispute", { reason: "Encore" }),
+      withParams("w1"),
+    );
+    expect(res.status).toBe(409);
+  });
+
   it("rejette un motif trop court (validation zod)", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: { id: "challenger-1" } });
     dbMock.wager.findUnique.mockResolvedValue(ongoingWager);
@@ -119,6 +135,10 @@ describe("POST /api/wagers/[id]/dispute", () => {
       create: { wagerId: "w1", openedById: "opponent-1", reason: "Il a triché" },
       update: { reason: "Il a triché", status: "OPEN" },
     });
-    expect(dbMock.wager.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { status: "DISPUTED" } });
+    expect(dbMock.wager.update).toHaveBeenCalledWith({
+      where: { id: "w1", status: { in: expect.arrayContaining(["ONGOING", "AWAITING_PAYOUT"]) } },
+      data: { status: "DISPUTED", winnerId: null },
+    });
+    expect(dbMock.notification.createMany).toHaveBeenCalledTimes(1);
   });
 });

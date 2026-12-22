@@ -9,7 +9,7 @@ import {
   handleApiError,
 } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
-import { isParticipant, WagerError } from "@/lib/wagers";
+import { isParticipant, moveWager, notifyStaff, WagerError } from "@/lib/wagers";
 import { parseBody, wagerDepositSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -39,24 +39,39 @@ export async function POST(request: NextRequest, { params }: Params) {
     const { methodType, proofUrl, reference } = await parseBody(request, wagerDepositSchema);
 
     // Le dépôt vaut toujours la mise convenue
-    const deposit = await db.wagerDeposit.upsert({
-      where: { wagerId_playerId: { wagerId: id, playerId } },
-      create: {
-        wagerId: id,
-        playerId,
-        amount: wager.stakeAmount,
-        methodType,
-        proofUrl: proofUrl ?? null,
-        reference: reference ?? null,
-        status: "PENDING",
-      },
-      update: {
-        amount: wager.stakeAmount,
-        methodType,
-        proofUrl: proofUrl ?? null,
-        reference: reference ?? null,
-        status: "PENDING",
-      },
+    const key = { wagerId_playerId: { wagerId: id, playerId } };
+    const deposit = await db.$transaction(async (tx) => {
+      // Verrouille le défi : impossible de l'annuler pendant cette déclaration
+      await moveWager(tx, id, "AWAITING_DEPOSITS", { updatedAt: new Date() });
+      const existing = await tx.wagerDeposit.findUnique({ where: key, select: { status: true } });
+      if (existing?.status === "CONFIRMED") {
+        throw new WagerError("Votre dépôt est déjà confirmé.", 409);
+      }
+      return tx.wagerDeposit.upsert({
+        where: key,
+        create: {
+          wagerId: id,
+          playerId,
+          amount: wager.stakeAmount,
+          methodType,
+          proofUrl: proofUrl ?? null,
+          reference: reference ?? null,
+          status: "PENDING",
+        },
+        update: {
+          amount: wager.stakeAmount,
+          methodType,
+          proofUrl: proofUrl ?? null,
+          reference: reference ?? null,
+          status: "PENDING",
+        },
+      });
+    });
+
+    await notifyStaff({
+      title: "Dépôt à vérifier",
+      message: `${user.player.pseudo} a déclaré son dépôt pour « ${wager.title} ».`,
+      link: "/admin/wagers",
     });
 
     return ok(deposit);

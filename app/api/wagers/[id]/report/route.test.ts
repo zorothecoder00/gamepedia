@@ -19,7 +19,8 @@ const dbMock = {
   wagerReport: model(),
   wagerDispute: model(),
   player: model(),
-  notification: model(),
+  notification: { ...model(), createMany: vi.fn() },
+  user: model(),
   $transaction: vi.fn(),
 };
 dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
@@ -44,6 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbMock.$transaction.mockImplementation(async (fn: (tx: typeof dbMock) => unknown) => fn(dbMock));
   (checkRateLimit as ReturnType<typeof vi.fn>).mockReturnValue(true);
+  dbMock.user.findMany.mockResolvedValue([{ id: "staff-1" }]);
 });
 
 describe("POST /api/wagers/[id]/report", () => {
@@ -113,7 +115,10 @@ describe("POST /api/wagers/[id]/report", () => {
 
     expect(res.status).toBe(200);
     expect(json.data.status).toBe("RESULT_REPORTED");
-    expect(dbMock.wager.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { status: "RESULT_REPORTED" } });
+    expect(dbMock.wager.update).toHaveBeenCalledWith({
+      where: { id: "w1", status: { in: ["ONGOING", "AWAITING_RESULT", "RESULT_REPORTED"] } },
+      data: { status: "RESULT_REPORTED" },
+    });
     expect(dbMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ userId: "user-opponent" }) }),
     );
@@ -137,18 +142,12 @@ describe("POST /api/wagers/[id]/report", () => {
     expect(res.status).toBe(200);
     expect(json.data.status).toBe("AWAITING_PAYOUT");
     expect(dbMock.wager.update).toHaveBeenCalledWith({
-      where: { id: "w1" },
+      where: { id: "w1", status: { in: ["RESULT_REPORTED"] } },
       data: { status: "AWAITING_PAYOUT", winnerId: "challenger-1" },
     });
-    // Réputation mise à jour pour les deux participants + le vainqueur
-    expect(dbMock.player.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["challenger-1", "opponent-1"] } },
-      data: { wagersPlayed: { increment: 1 } },
-    });
-    expect(dbMock.player.update).toHaveBeenCalledWith({
-      where: { id: "challenger-1" },
-      data: { wagersWon: { increment: 1 } },
-    });
+    // Les statistiques ne sont comptées qu'au versement
+    expect(dbMock.player.updateMany).not.toHaveBeenCalled();
+    expect(dbMock.notification.createMany).toHaveBeenCalledTimes(1);
     expect(dbMock.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ userId: "user-challenger" }) }),
     );
@@ -170,7 +169,10 @@ describe("POST /api/wagers/[id]/report", () => {
 
     expect(res.status).toBe(200);
     expect(json.data.status).toBe("DISPUTED");
-    expect(dbMock.wager.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { status: "DISPUTED" } });
+    expect(dbMock.wager.update).toHaveBeenCalledWith({
+      where: { id: "w1", status: { in: ["RESULT_REPORTED"] } },
+      data: { status: "DISPUTED" },
+    });
     expect(dbMock.wagerDispute.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { wagerId: "w1" },

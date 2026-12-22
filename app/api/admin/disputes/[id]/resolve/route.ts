@@ -12,9 +12,12 @@ import {
 import { getAuthUser, isStaff } from "@/lib/auth";
 import {
   isParticipant,
-  markWagerPlayed,
-  markWagerWon,
+  isNoMatch,
+  markRefundsDue,
+  moveWager,
   notifyPlayer,
+  notifyStaff,
+  WagerError,
 } from "@/lib/wagers";
 import { parseBody, disputeResolveSchema } from "@/lib/validation";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -45,32 +48,30 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     const wager = dispute.wager;
-    if (!isParticipant(wager, resolvedWinnerId)) {
+    if (resolvedWinnerId && !isParticipant(wager, resolvedWinnerId)) {
       return badRequest("Le vainqueur doit être un participant du défi.");
     }
 
-    const participants = [wager.challengerId, wager.opponentId].filter(
-      Boolean,
-    ) as string[];
-
+    const wagerStatus = resolvedWinnerId ? "AWAITING_PAYOUT" : "CANCELLED";
     await db.$transaction(async (tx) => {
-      await tx.wagerDispute.update({
-        where: { id },
-        data: {
-          status: "RESOLVED",
-          resolvedByUserId: user.id,
-          resolvedByName: user.username,
-          resolvedWinnerId,
-          resolution,
-          resolvedAt: new Date(),
-        },
-      });
-      await tx.wager.update({
-        where: { id: wager.id },
-        data: { status: "AWAITING_PAYOUT", winnerId: resolvedWinnerId },
-      });
-      await markWagerPlayed(tx, participants);
-      await markWagerWon(tx, resolvedWinnerId);
+      await moveWager(tx, wager.id, "DISPUTED", { status: wagerStatus, winnerId: resolvedWinnerId });
+      if (!resolvedWinnerId) await markRefundsDue(tx, wager.id);
+      try {
+        await tx.wagerDispute.update({
+          where: { id, status: "OPEN" },
+          data: {
+            status: "RESOLVED",
+            resolvedByUserId: user.id,
+            resolvedByName: user.username,
+            resolvedWinnerId,
+            resolution,
+            resolvedAt: new Date(),
+          },
+        });
+      } catch (e) {
+        if (isNoMatch(e)) throw new WagerError("Ce litige est déjà résolu.", 409);
+        throw e;
+      }
 
       await tx.auditLog.create({
         data: {
@@ -85,13 +86,22 @@ export async function POST(request: NextRequest, { params }: Params) {
       });
     });
 
-    await notifyPlayer(resolvedWinnerId, {
-      title: "Litige tranché en votre faveur",
-      message: "Le versement de vos gains est en cours de traitement.",
-      link: `/wagers/${wager.id}`,
+    const link = `/wagers/${wager.id}`;
+    for (const playerId of [wager.challengerId, wager.opponentId]) {
+      if (!playerId) continue;
+      await notifyPlayer(playerId, !resolvedWinnerId
+        ? { title: "Litige tranché : défi annulé", message: "Votre mise va vous être remboursée.", link }
+        : playerId === resolvedWinnerId
+          ? { title: "Litige tranché en votre faveur", message: "Le versement de vos gains est en cours de traitement.", link }
+          : { title: "Litige tranché", message: "L'administration a donné raison à votre adversaire. Consultez la décision.", link });
+    }
+    await notifyStaff({
+      title: resolvedWinnerId ? "Gains à verser" : "Mises à rembourser",
+      message: `Le litige sur « ${wager.title} » est tranché.`,
+      link: "/admin/wagers",
     });
 
-    return ok({ id, status: "RESOLVED", wagerStatus: "AWAITING_PAYOUT" });
+    return ok({ id, status: "RESOLVED", wagerStatus });
   } catch (e) {
     return handleApiError(e);
   }

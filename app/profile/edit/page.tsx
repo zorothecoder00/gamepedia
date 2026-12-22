@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import GameProfileManager from "@/app/components/GameProfileManager";
 import { useApi } from "@/hooks/useApi";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
@@ -154,7 +155,6 @@ function EditForm({
     onDone();
   };
 
-  const games = player?.gameProfiles ?? [];
 
   return (
     <div className="max-w-[720px] mx-auto px-6 py-8">
@@ -245,31 +245,9 @@ function EditForm({
             </div>
           </Section>
 
-          {games.length > 0 && (
-            <Section title="Jeux">
-              <p className="text-[0.76rem] text-[var(--text-muted)] mb-3">
-                Vos profils in-game (gérés depuis chaque jeu).
-              </p>
-              <div className="flex flex-col gap-2">
-                {games.map((g) => (
-                  <div
-                    key={g.game.slug}
-                    className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border)]"
-                  >
-                    <div>
-                      <p className="text-[0.85rem] font-semibold text-[var(--text-primary)]">{g.game.name}</p>
-                      {g.inGameName && <p className="text-[0.72rem] text-[var(--text-muted)]">{g.inGameName}</p>}
-                    </div>
-                    {g.rank && (
-                      <span className="text-[0.72rem] font-semibold px-2 py-0.5 rounded bg-[rgba(0,230,118,0.1)] text-[var(--accent-green)] border border-[rgba(0,230,118,0.25)]">
-                        {g.rank}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
+          <Section title="Jeux">
+            <GameProfileManager />
+          </Section>
         </>
       ) : (
         <div className="mb-7 p-4 rounded-xl bg-[var(--bg-card)] border border-dashed border-[var(--border)] text-[0.85rem] text-[var(--text-muted)]">

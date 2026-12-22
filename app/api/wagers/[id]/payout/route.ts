@@ -2,15 +2,14 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import {
   created,
-  badRequest,
   notFound,
   unauthorized,
   forbidden,
   handleApiError,
 } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
-import { computePayout, notifyPlayer } from "@/lib/wagers";
-import type { PaymentMethodType } from "@prisma/client";
+import { computePayout, markWagerPlayed, markWagerWon, moveWager, notifyPlayer, WagerError } from "@/lib/wagers";
+import { parseBody, wagerPayoutSchema } from "@/lib/validation";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,13 +27,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       return forbidden("Aucun versement en attente pour ce défi.");
     }
 
-    const body = await request.json();
-    const { methodType, proofUrl, note } = body as {
-      methodType?: PaymentMethodType;
-      proofUrl?: string;
-      note?: string;
-    };
-    if (!methodType) return badRequest("methodType est requis.");
+    const { methodType, proofUrl, note } = await parseBody(request, wagerPayoutSchema);
 
     const { commission, payout } = computePayout(
       wager.stakeAmount,
@@ -44,6 +37,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     const winnerId = wager.winnerId;
 
     const result = await db.$transaction(async (tx) => {
+      const settled = await moveWager(tx, id, "AWAITING_PAYOUT", { status: "SETTLED", settledAt: new Date() });
+      if (settled.winnerId !== winnerId) {
+        throw new WagerError("Le vainqueur a changé entre-temps. Rechargez la page.", 409);
+      }
       const p = await tx.wagerPayout.create({
         data: {
           wagerId: id,
@@ -57,10 +54,9 @@ export async function POST(request: NextRequest, { params }: Params) {
           paidByName: user.username,
         },
       });
-      await tx.wager.update({
-        where: { id },
-        data: { status: "SETTLED", settledAt: new Date() },
-      });
+      // Comptés au règlement, donc une seule fois, même après un litige
+      await markWagerPlayed(tx, [settled.challengerId, settled.opponentId].filter((p) => p !== null));
+      await markWagerWon(tx, winnerId);
       return p;
     });
 

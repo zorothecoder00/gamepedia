@@ -150,6 +150,8 @@ enum DepositStatus {
   PENDING // joueur déclare avoir envoyé, en attente de vérif admin
   CONFIRMED // admin a vérifié la réception
   REFUNDED // remboursé (défi annulé)
+  REFUND_DUE // défi annulé, l'admin doit rembourser le joueur
+  REJECTED // déclaré mais jamais reçu par l'admin
 }
 
 /// État d'un litige sur un défi
@@ -1031,6 +1033,10 @@ model WagerDeposit {
   confirmedByUserId String?
   confirmedByName   String?
   confirmedAt       DateTime?
+
+  // Remboursement effectué ou rejet du dépôt
+  processedByName String?
+  processedAt     DateTime?
 
   createdAt DateTime @default(now())
 

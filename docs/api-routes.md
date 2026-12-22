@@ -194,10 +194,13 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 | `POST` | `/api/admin/users/[id]/verify` | Vérifier un joueur (staff) |
 | `GET` | `/api/admin/logs` | Logs d'activité admin (staff) |
 | `POST` | `/api/admin/import` | Import bulk de données (CSV/JSON) (staff) |
-| `GET` | `/api/admin/payment-accounts` | Comptes de réception des dépôts wagers (auth) |
+| `GET` | `/api/admin/wagers` | Dépôts à vérifier, remboursements et gains à verser (staff) |
+| `POST` | `/api/admin/wager-deposits/[id]` | Marquer un dépôt remboursé ou jamais reçu (staff) |
+| `GET` | `/api/admin/payment-accounts` | Tous les comptes de réception des dépôts (staff) |
+| `PATCH` | `/api/admin/payment-accounts/[id]` | Activer / désactiver un compte (staff) |
 | `POST` | `/api/admin/payment-accounts` | Créer un compte de réception (staff) |
 | `GET` | `/api/admin/disputes` | Lister les litiges de wagers (staff) |
-| `POST` | `/api/admin/disputes/[id]/resolve` | Trancher un litige de wager (staff) |
+| `POST` | `/api/admin/disputes/[id]/resolve` | Désigner le vainqueur, ou `null` pour rembourser les deux mises (staff) |
 | `GET` | `/api/admin/player-claims?status=` | Demandes de rattachement compte ↔ joueur (`PENDING` par défaut) (staff) |
 | `POST` | `/api/admin/player-claims/[id]` | `{ action: "approve" \| "reject", note? }` — approuver rattache le compte au joueur, le marque vérifié et refuse les demandes concurrentes (staff) |
 
@@ -211,10 +214,14 @@ Toutes les routes `/api/admin/*` sont également protégées en amont par `proxy
 |---------|-------|-------------|
 | `GET` | `/api/wagers` | Lobby des défis (filtres : game, status, mine) |
 | `POST` | `/api/wagers` | Créer un défi (auth requis) |
-| `GET` | `/api/wagers/[id]` | Détail complet d'un défi |
+| `POST` | `/api/wagers/consent` | Accepter les conditions et se déclarer majeur |
+| `GET` | `/api/payment-accounts` | Comptes actifs où déposer sa mise (joueurs) |
+| `GET/POST` | `/api/game-profiles` | Lister / déclarer les jeux auxquels je joue |
+| `DELETE` | `/api/game-profiles/[id]` | Retirer un de mes jeux |
+| `GET` | `/api/wagers/[id]` | Détail d'un défi (privé : participants et staff seulement) |
 | `POST` | `/api/wagers/[id]/accept` | Rejoindre un défi ouvert |
 | `POST` | `/api/wagers/[id]/agree` | Valider les termes (chaque participant) |
-| `POST` | `/api/wagers/[id]/cancel` | Annuler un défi |
+| `POST` | `/api/wagers/[id]/cancel` | Annuler un défi avant le match (mises à rembourser par le staff) |
 | `POST` | `/api/wagers/[id]/deposit` | Déclarer le dépôt de sa mise |
 | `POST` | `/api/wagers/[id]/deposit/confirm` | Confirmer un dépôt (staff) |
 | `POST` | `/api/wagers/[id]/report` | Déclarer le résultat du match |

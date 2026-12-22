@@ -18,6 +18,9 @@ const dbMock = {
   wager: model(),
   playerGameProfile: model(),
   suspension: model(),
+  game: model(),
+  player: model(),
+  notification: model(),
 };
 
 vi.mock("@/lib/prisma", () => ({ db: dbMock }));
@@ -50,6 +53,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   (checkRateLimit as ReturnType<typeof vi.fn>).mockReturnValue(true);
   dbMock.suspension.findFirst.mockResolvedValue(null);
+  dbMock.game.findUnique.mockResolvedValue({ slug: "autre-jeu" });
+  dbMock.player.findUnique.mockResolvedValue({ userId: "user-opponent", isActive: true });
 });
 
 describe("POST /api/wagers", () => {
@@ -113,6 +118,23 @@ describe("POST /api/wagers", () => {
     expect(dbMock.wager.create).not.toHaveBeenCalled();
   });
 
+  it("ignore une commission envoyée par le client", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: makeChallenger() });
+    dbMock.playerGameProfile.findUnique.mockResolvedValue({ id: "profile-1" });
+    dbMock.wager.create.mockResolvedValue({ id: "w1" });
+    await POST(makeRequest("http://localhost/api/wagers", { ...validBody, commissionRate: 100 }));
+    expect(dbMock.wager.create).toHaveBeenCalledWith({ data: expect.objectContaining({ commissionRate: 0 }) });
+  });
+
+  it("refuse une date limite déjà passée", async () => {
+    (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: makeChallenger() });
+    dbMock.playerGameProfile.findUnique.mockResolvedValue({ id: "profile-1" });
+    const res = await POST(
+      makeRequest("http://localhost/api/wagers", { ...validBody, acceptDeadline: "2020-01-01T00:00:00.000Z" }),
+    );
+    expect(res.status).toBe(400);
+  });
+
   it("crée un défi public avec la commission par défaut quand aucun adversaire n'est désigné", async () => {
     (getAuthUser as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", player: makeChallenger() });
     dbMock.playerGameProfile.findUnique.mockResolvedValue({ id: "profile-1" });
@@ -144,6 +166,7 @@ describe("POST /api/wagers", () => {
     expect(dbMock.wager.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ opponentId: "opponent-1", visibility: "PRIVATE" }),
     });
+    expect(dbMock.notification.create).toHaveBeenCalledTimes(1); // adversaire prévenu
   });
 
   it("refuse un défi direct si l'adversaire n'a pas de profil sur le jeu", async () => {

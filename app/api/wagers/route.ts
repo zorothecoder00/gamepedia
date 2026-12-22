@@ -15,7 +15,10 @@ import {
   assertCanWager,
   assertValidStake,
   assertSameGameEligibility,
+  expireWagers,
   hasGameProfile,
+  notifyPlayer,
+  WagerError,
   DEFAULT_COMMISSION_RATE,
 } from "@/lib/wagers";
 import { resolveGameIds } from "@/lib/games";
@@ -47,6 +50,8 @@ export async function GET(request: NextRequest) {
       playerId = user?.player?.id;
       if (!playerId) return unauthorized();
     }
+
+    await expireWagers();
 
     const gameIds = game ? await resolveGameIds(game) : null;
     const where = {
@@ -96,7 +101,6 @@ export async function POST(request: NextRequest) {
       title,
       terms,
       visibility,
-      commissionRate,
       acceptDeadline,
       playByDate,
     } = await parseBody(request, wagerCreateSchema);
@@ -112,6 +116,14 @@ export async function POST(request: NextRequest) {
     // Défi direct : on vérifie l'éligibilité de l'adversaire dès maintenant
     if (opponentId) {
       await assertSameGameEligibility(challenger.id, opponentId, gameId);
+      const opponent = await db.player.findUnique({ where: { id: opponentId }, select: { userId: true, isActive: true } });
+      if (!opponent?.userId || !opponent.isActive) {
+        throw new WagerError("Ce joueur n'a pas de compte actif sur GamePedia : il ne pourrait pas accepter.");
+      }
+    }
+
+    if (acceptDeadline && new Date(acceptDeadline) <= new Date()) {
+      throw new WagerError("La date limite doit être dans le futur.");
     }
 
     const wager = await db.wager.create({
@@ -123,11 +135,19 @@ export async function POST(request: NextRequest) {
         title,
         terms: terms ?? null,
         visibility: visibility ?? (opponentId ? "PRIVATE" : "PUBLIC"),
-        commissionRate: commissionRate ?? DEFAULT_COMMISSION_RATE,
+        commissionRate: DEFAULT_COMMISSION_RATE,
         acceptDeadline: acceptDeadline ? new Date(acceptDeadline) : null,
         playByDate: playByDate ? new Date(playByDate) : null,
       },
     });
+
+    if (opponentId) {
+      await notifyPlayer(opponentId, {
+        title: "On vous défie !",
+        message: `${challenger.pseudo} vous lance un défi : « ${title} ».`,
+        link: `/wagers/${wager.id}`,
+      });
+    }
 
     return created(wager);
   } catch (e) {
