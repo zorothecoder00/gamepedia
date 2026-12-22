@@ -11,6 +11,8 @@ import Link from "next/link";
 
 export interface BracketParticipant {
   id: string;
+  /** Place dans le match : 1 = haut, 2 = bas */
+  slot?: number | null;
   score?: number | null;
   isWinner?: boolean | null;
   team?: { name: string; tag: string } | null;
@@ -66,7 +68,9 @@ function Slot({ p }: { p?: BracketParticipant }) {
 }
 
 function MatchCard({ match }: { match: BracketMatch }) {
-  const [p1, p2] = match.participants;
+  // Un seul qualifié connu : le garder à sa place, l'adversaire reste "TBD"
+  const [a, b] = match.participants;
+  const [p1, p2] = !b && a?.slot === 2 ? [undefined, a] : [a, b];
   return (
     <div className="relative w-[230px] bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden shadow-sm">
       {match.matchNumber ? (

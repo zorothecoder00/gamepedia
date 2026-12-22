@@ -9,6 +9,7 @@ import {
   serverError,
 } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { advanceWinner, AdvanceError } from "@/lib/bracket-advance";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,6 +29,9 @@ interface ResultInput {
 //   - scores       → statut COMPLETED, le plus haut score l'emporte
 //   - égalité      → match nul (aucun vainqueur), valide en poule/round-robin
 //   - status=CANCELLED → réinitialise le match (scores/vainqueur effacés)
+//
+// Le vainqueur est placé dans le match suivant (cf. lib/bracket-advance) ;
+// la réponse contient alors advancedTo: { matchNumber }.
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -61,6 +65,7 @@ export async function POST(request: NextRequest, { params }: Params) {
           where: { matchId: id },
           data: { score: null, isWinner: null, isForfeit: false },
         });
+        await advanceWinner(tx, match, null);
         return tx.match.update({
           where: { id },
           data: { status: "CANCELLED", endedAt: null, notes: body.notes ?? null },
@@ -135,7 +140,8 @@ export async function POST(request: NextRequest, { params }: Params) {
           },
         });
       }
-      return tx.match.update({
+      const advancedTo = await advanceWinner(tx, match, winnerId);
+      const saved = await tx.match.update({
         where: { id },
         data: {
           status,
@@ -144,11 +150,13 @@ export async function POST(request: NextRequest, { params }: Params) {
         },
         include: { participants: { include: { team: { select: { name: true, tag: true } } } } },
       });
+      return { ...saved, advancedTo };
     });
 
     await writeAudit(user, match, "UPDATE");
     return ok(updated);
-  } catch {
+  } catch (e) {
+    if (e instanceof AdvanceError) return badRequest(e.message);
     return serverError();
   }
 }

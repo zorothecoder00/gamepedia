@@ -222,11 +222,9 @@ function MatchEditor({
   );
   const [notes, setNotes] = useState(match.notes ?? "");
 
-  const save = useMutation(
+  const save = useMutation<{ advancedTo?: { matchNumber?: number | null } | null }>(
     `/api/matches/${match.id}/result`,
     "POST",
-    undefined,
-    "Résultat enregistré.",
   );
 
   const st = STATUS_META[match.status] ?? STATUS_META.SCHEDULED;
@@ -247,7 +245,15 @@ function MatchEditor({
       notes: notes.trim() || undefined,
     };
     const r = await save.mutate(payload);
-    if (r) onSaved();
+    if (r) {
+      const next = r.advancedTo;
+      toast.success(
+        next
+          ? `Résultat enregistré. Vainqueur qualifié pour le match suivant${next.matchNumber ? ` (#${next.matchNumber})` : ""}.`
+          : "Résultat enregistré.",
+      );
+      onSaved();
+    }
   };
 
   const cancel = async () => {

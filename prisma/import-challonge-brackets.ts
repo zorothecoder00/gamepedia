@@ -34,6 +34,8 @@ type CMatch = {
   identifier: number;
   p1: Side | null;
   p2: Side | null;
+  /** Numéros des matchs dont chaque place accueille le vainqueur */
+  winnerOf: [number | null, number | null];
   status: MatchStatus;
   startedAt: Date | null;
   forfeited: boolean;
@@ -66,7 +68,15 @@ function fromStoreMatch(m: any): CMatch {
           winner: m.winner_id == null ? null : m.winner_id === p.id,
         }
       : null;
+  // Grande finale rejouée : ses deux joueurs viennent du même match, dont le
+  // vainqueur n'avance pas forcément → pas de lien.
+  const replay = m.player1_prereq_identifier === m.player2_prereq_identifier;
+  const from = (prereq: number | null, isLoser: boolean) => (replay || isLoser ? null : (prereq ?? null));
   return {
+    winnerOf: [
+      from(m.player1_prereq_identifier, m.player1_is_prereq_match_loser),
+      from(m.player2_prereq_identifier, m.player2_is_prereq_match_loser),
+    ],
     round: m.round,
     identifier: m.identifier,
     p1: side(m.player1, 0),
@@ -149,6 +159,7 @@ function parseSvgPage(html: string): CStage[] | null {
     const side = (p: (typeof r.players)[number]): Side | null =>
       p ? { name: p.name, score: p.score, winner: decided ? p.winner : null } : null;
     return {
+      winnerOf: [null, null], // absent du SVG : déduit de la position (lib/bracket-advance)
       round: xs.indexOf(r.x) + 1,
       identifier: r.identifier,
       p1: side(r.players[0] ?? null),
@@ -256,7 +267,8 @@ async function main() {
     await db.tournamentStage.deleteMany({ where: { tournamentId: t.id } });
     for (const [i, s] of stages.entries()) {
       const matches = [...s.matches].sort((a, b) => a.identifier - b.identifier);
-      await db.tournamentStage.create({
+      const stage = await db.tournamentStage.create({
+        include: { matches: { select: { id: true, matchNumber: true } } },
         data: {
           tournamentId: t.id,
           name: s.name,
@@ -288,6 +300,19 @@ async function main() {
           },
         },
       });
+
+      // Relie chaque match à celui que rejoint son vainqueur
+      const idOf = new Map(stage.matches.map((m) => [m.matchNumber, m.id]));
+      for (const m of matches) {
+        for (const [idx, source] of m.winnerOf.entries()) {
+          const sourceId = source === null ? undefined : idOf.get(source);
+          if (!sourceId) continue;
+          await db.match.update({
+            where: { id: sourceId },
+            data: { nextMatchId: idOf.get(m.identifier)!, nextMatchSlot: idx + 1 },
+          });
+        }
+      }
     }
     console.log(`✓ ${t.name} : ${summary}`);
   }

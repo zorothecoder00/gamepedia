@@ -568,6 +568,12 @@ model Match {
   matchNumber Int? // Numéro du match dans la phase
   round       Int? // Round (pour bracket)
 
+  // Match que rejoint le vainqueur, et sa place (1 = haut, 2 = bas)
+  nextMatchId     String?
+  nextMatch       Match?  @relation("NextMatch", fields: [nextMatchId], references: [id], onDelete: SetNull)
+  nextMatchSlot   Int?
+  previousMatches Match[] @relation("NextMatch")
+
   scheduledAt DateTime?
   startedAt   DateTime?
   endedAt     DateTime?
@@ -585,6 +591,7 @@ model Match {
   participants       MatchParticipant[]
   playerPerformances PlayerMatchPerformance[]
 
+  @@index([nextMatchId])
   @@map("matches")
 }
 

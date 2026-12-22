@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { makeRequest, withParams } from "@/lib/test/request-helpers";
 
 const dbMock = {
-  match: { findUnique: vi.fn(), update: vi.fn() },
+  match: { findUnique: vi.fn(), findMany: vi.fn(async () => []), update: vi.fn() },
   matchParticipant: { update: vi.fn(), updateMany: vi.fn() },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
@@ -30,7 +30,7 @@ beforeEach(() => {
       { id: "a", teamId: null, playerId: "p1" },
       { id: "b", teamId: null, playerId: "p2" },
     ],
-    stage: { tournament: { name: "LTES" } },
+    stage: { format: "ROUND_ROBIN", tournament: { name: "LTES" } },
   });
 });
 
