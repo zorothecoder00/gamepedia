@@ -141,7 +141,7 @@ function TournamentRow({
 }) {
   const st = STATUS_META[tournament.status] ?? STATUS_META.UPCOMING;
   const game = tournament.games?.[0]?.game.name ?? "—";
-  const setStatus = useMutation(
+  const setStatus = useMutation<{ pointsCreated?: number; pointsWarning?: string | null }>(
     `/api/tournaments/${tournament.slug}/status`,
     "PATCH",
     undefined,
@@ -151,7 +151,10 @@ function TournamentRow({
   const onStatus = async (status: string) => {
     if (status === tournament.status) return;
     const r = await setStatus.mutate({ status });
-    if (r) onChanged();
+    if (!r) return;
+    if (r.pointsCreated) toast.success(`Points attribués à ${r.pointsCreated} participant(s).`);
+    if (r.pointsWarning) toast.warning(`Points non attribués : ${r.pointsWarning}`);
+    onChanged();
   };
 
   return (

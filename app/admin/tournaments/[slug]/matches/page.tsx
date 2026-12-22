@@ -140,7 +140,7 @@ export default function AdminMatchesPage({
         <div className="flex-1 min-w-[200px]">
           <p className="text-[0.85rem] font-semibold text-[var(--text-primary)]">Attribuer les points</p>
           <p className="text-[0.76rem] text-[var(--text-muted)]">
-            Génère les points depuis les placements finaux et recalcule le classement de la saison.
+            Automatique à la fin du tournoi. À relancer si vous modifiez une place, un barème ou une saison.
           </p>
         </div>
         <button
@@ -224,7 +224,7 @@ function MatchEditor({
   );
   const [notes, setNotes] = useState(match.notes ?? "");
 
-  const save = useMutation<{ winnerTo?: Reached; loserTo?: Reached; placementsUpdated?: number }>(
+  const save = useMutation<{ winnerTo?: Reached; loserTo?: Reached; placementsUpdated?: number; pointsCreated?: number; pointsWarning?: string | null }>(
     `/api/matches/${match.id}/result`,
     "POST",
   );
@@ -255,8 +255,10 @@ function MatchEditor({
           r.winnerTo && `Vainqueur → ${to(r.winnerTo)}.`,
           r.loserTo && `Perdant → ${to(r.loserTo)}.`,
           !!r.placementsUpdated && "Placements finaux mis à jour.",
+          !!r.pointsCreated && `Points attribués à ${r.pointsCreated} participant(s).`,
         ].filter(Boolean).join(" "),
       );
+      if (r.pointsWarning) toast.warning(`Points non attribués : ${r.pointsWarning}`);
       onSaved();
     }
   };

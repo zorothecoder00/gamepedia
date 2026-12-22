@@ -11,6 +11,7 @@ import {
 import { getAuthUser, isStaff } from "@/lib/auth";
 import { advancePlayers, AdvanceError } from "@/lib/bracket-advance";
 import { computePlacements, syncPlacements } from "@/lib/final-placements";
+import { autoAttributePoints } from "@/lib/points";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -40,6 +41,8 @@ interface ResultInput {
 //
 // Quand le bracket est terminé, les placements finaux sont remplis (cf.
 // lib/final-placements) ; placementsUpdated donne le nombre de mises à jour.
+// Les points et le classement suivent alors automatiquement (pointsCreated,
+// pointsWarning si une saison ou un barème manque).
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -59,6 +62,10 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (match.participants.length < 2) {
       return badRequest("Le match n'a pas encore ses deux participants.");
     }
+
+    // Hors transaction : un souci de points ne doit pas annuler le résultat
+    const updatePoints = async (placementsUpdated: number) =>
+      placementsUpdated > 0 ? autoAttributePoints(match.stage.tournamentId, user) : {};
 
     const body = (await request.json()) as {
       participants?: ResultInput[];
@@ -80,11 +87,11 @@ export async function POST(request: NextRequest, { params }: Params) {
           data: { status: "CANCELLED", endedAt: null, notes: body.notes ?? null },
           include: { participants: { include: { team: { select: { name: true, tag: true } } } } },
         });
-        await syncPlacements(tx, match.stage.tournamentId, before);
-        return saved;
+        const placementsUpdated = await syncPlacements(tx, match.stage.tournamentId, before);
+        return { ...saved, placementsUpdated };
       }, TX_OPTIONS);
       await writeAudit(user, match, "CANCEL");
-      return ok(updated);
+      return ok({ ...updated, ...(await updatePoints(updated.placementsUpdated)) });
     }
 
     // ── Validation des entrées ────────────────────────────────
@@ -167,7 +174,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     }, TX_OPTIONS);
 
     await writeAudit(user, match, "UPDATE");
-    return ok(updated);
+    return ok({ ...updated, ...(await updatePoints(updated.placementsUpdated)) });
   } catch (e) {
     if (e instanceof AdvanceError) return badRequest(e.message);
     return serverError();

@@ -84,6 +84,10 @@ export async function attributeTournamentPoints(
       OR: [{ seasonId: season.id }, { seasonId: null }],
     },
   });
+  // Sans barème, ne pas effacer les points existants pour n'en créer aucun
+  if (rules.length === 0) {
+    throw new AttributionError(`Aucun barème de points pour ce jeu en tier ${tournament.tier}. Créez-le dans l'administration.`);
+  }
   const ruleByPlacement = new Map<number, (typeof rules)[number]>();
   for (const r of rules) {
     const existing = ruleByPlacement.get(r.placement);
@@ -122,4 +126,63 @@ export async function attributeTournamentPoints(
   const entries = await recalculateSeason(season.id);
 
   return { created: rows.length, seasonId: season.id, entries };
+}
+
+/** Retire les points d'un tournoi qui n'a plus de résultat final. */
+async function clearTournamentPoints(tournamentId: string): Promise<void> {
+  const existing = await db.pointAttribution.findMany({
+    where: { tournamentId },
+    select: { seasonId: true },
+  });
+  if (existing.length === 0) return;
+  await db.pointAttribution.deleteMany({ where: { tournamentId } });
+  for (const seasonId of new Set(existing.map((a) => a.seasonId))) {
+    if (seasonId) await recalculateSeason(seasonId);
+  }
+}
+
+export interface AutoAttribution {
+  /** Attributions créées. */
+  pointsCreated: number;
+  /** Raison pour laquelle aucun point n'a pu être attribué. */
+  pointsWarning: string | null;
+}
+
+/**
+ * Attribution déclenchée par la fin d'un tournoi (ou la correction de son
+ * résultat). Ne lève jamais d'erreur : l'action de l'admin est déjà
+ * enregistrée, un problème de points est seulement signalé.
+ */
+export async function autoAttributePoints(
+  tournamentId: string,
+  actor: { id: string; username: string },
+): Promise<AutoAttribution> {
+  try {
+    const placed = await db.tournamentParticipant.count({
+      where: { tournamentId, finalPlacement: { not: null } },
+    });
+    if (placed === 0) {
+      await clearTournamentPoints(tournamentId);
+      return { pointsCreated: 0, pointsWarning: null };
+    }
+
+    const result = await attributeTournamentPoints(tournamentId);
+    const tournament = await db.tournament.findUnique({ where: { id: tournamentId }, select: { name: true } });
+    await db.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorName: actor.username,
+        action: "RECALCULATE_RANKING",
+        entityType: "TOURNAMENT",
+        entityId: tournamentId,
+        entityName: tournament?.name,
+        meta: { kind: "attribute_points", auto: true, ...result },
+      },
+    });
+    return { pointsCreated: result.created, pointsWarning: null };
+  } catch (e) {
+    if (e instanceof AttributionError) return { pointsCreated: 0, pointsWarning: e.message };
+    console.error("Attribution automatique des points :", e);
+    return { pointsCreated: 0, pointsWarning: "Erreur inattendue : relancez « Attribuer & recalculer »." };
+  }
 }
