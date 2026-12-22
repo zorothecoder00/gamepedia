@@ -60,7 +60,7 @@ const TOURNAMENTS: Entry[] = [
   { slug: "tournoi-gameland-2023", name: "Tournoi Gameland", game: "fifa-23", date: "2023-08-01", precision: "mois", ranking: [["Ragewin", 1]] },
   { slug: "gaming-arena-lome-2", name: "Gaming Arena Lomé 2e édition", edition: 2, game: "fifa-23", date: "2023-08-01", precision: "mois", location: LOME, ranking: [["Danny", 1], ["Ragewin", 2], ["Jamal", 3], ["Mothax", 4], ["Italian Mafia", 5], ["BABAYAGA", 5]] },
   { slug: "africa-game-on-4", name: "Africa Game On 4e édition", edition: 4, game: "fifa-23", date: "2023-09-01", precision: "mois", ranking: [["Ragewin", 1]] },
-  { slug: "gaming-arena-lome-3", name: "Gaming Arena Lomé 3e édition", edition: 3, game: "ea-sports-fc-25", date: "2024-12-01", precision: "mois", location: LOME, ranking: [["Ragewin", 1], ["LordVirus", 2]] },
+  { slug: "gaming-arena-lome-3", name: "Gaming Arena Lomé 3e édition", edition: 3, game: "ea-sports-fc-25", date: "2024-12-01", precision: "mois", location: LOME, ranking: [["Ragewin", 1], ["Jamal", 2], ["LordVirus", 3]] },
 ];
 
 /** Identités connues, renseignées sans écraser un vrai nom déjà saisi. */
