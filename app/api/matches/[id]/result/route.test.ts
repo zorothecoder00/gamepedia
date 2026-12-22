@@ -4,6 +4,7 @@ import { makeRequest, withParams } from "@/lib/test/request-helpers";
 const dbMock = {
   match: { findUnique: vi.fn(), findMany: vi.fn(async () => []), update: vi.fn() },
   matchParticipant: { update: vi.fn(), updateMany: vi.fn() },
+  tournamentStage: { findMany: vi.fn(async () => []) },
   auditLog: { create: vi.fn() },
   $transaction: vi.fn(),
 };

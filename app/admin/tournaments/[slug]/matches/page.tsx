@@ -224,7 +224,7 @@ function MatchEditor({
   );
   const [notes, setNotes] = useState(match.notes ?? "");
 
-  const save = useMutation<{ winnerTo?: Reached; loserTo?: Reached }>(
+  const save = useMutation<{ winnerTo?: Reached; loserTo?: Reached; placementsUpdated?: number }>(
     `/api/matches/${match.id}/result`,
     "POST",
   );
@@ -254,6 +254,7 @@ function MatchEditor({
           "Résultat enregistré.",
           r.winnerTo && `Vainqueur → ${to(r.winnerTo)}.`,
           r.loserTo && `Perdant → ${to(r.loserTo)}.`,
+          !!r.placementsUpdated && "Placements finaux mis à jour.",
         ].filter(Boolean).join(" "),
       );
       onSaved();

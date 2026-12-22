@@ -10,8 +10,12 @@ import {
 } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
 import { advancePlayers, AdvanceError } from "@/lib/bracket-advance";
+import { computePlacements, syncPlacements } from "@/lib/final-placements";
 
 type Params = { params: Promise<{ id: string }> };
+
+// Une vingtaine de requêtes par saisie : marge si la base est lente (défaut 5 s)
+const TX_OPTIONS = { timeout: 15_000 };
 
 interface ResultInput {
   id: string;
@@ -33,6 +37,9 @@ interface ResultInput {
 // Le vainqueur et le perdant sont placés dans leurs matchs suivants (cf.
 // lib/bracket-advance) ; la réponse contient winnerTo et loserTo
 // ({ matchNumber } ou null).
+//
+// Quand le bracket est terminé, les placements finaux sont remplis (cf.
+// lib/final-placements) ; placementsUpdated donne le nombre de mises à jour.
 export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -62,17 +69,20 @@ export async function POST(request: NextRequest, { params }: Params) {
     // ── Annulation : on réinitialise proprement ───────────────
     if (body.status === "CANCELLED") {
       const updated = await db.$transaction(async (tx) => {
+        const before = await computePlacements(tx, match.stage.tournamentId);
         await tx.matchParticipant.updateMany({
           where: { matchId: id },
           data: { score: null, isWinner: null, isForfeit: false },
         });
         await advancePlayers(tx, match, null);
-        return tx.match.update({
+        const saved = await tx.match.update({
           where: { id },
           data: { status: "CANCELLED", endedAt: null, notes: body.notes ?? null },
           include: { participants: { include: { team: { select: { name: true, tag: true } } } } },
         });
-      });
+        await syncPlacements(tx, match.stage.tournamentId, before);
+        return saved;
+      }, TX_OPTIONS);
       await writeAudit(user, match, "CANCEL");
       return ok(updated);
     }
@@ -131,6 +141,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     const updated = await db.$transaction(async (tx) => {
+      const before = await computePlacements(tx, match.stage.tournamentId);
       for (const e of entries) {
         await tx.matchParticipant.update({
           where: { id: e.id },
@@ -151,8 +162,9 @@ export async function POST(request: NextRequest, { params }: Params) {
         },
         include: { participants: { include: { team: { select: { name: true, tag: true } } } } },
       });
-      return { ...saved, ...advanced };
-    });
+      const placementsUpdated = await syncPlacements(tx, match.stage.tournamentId, before);
+      return { ...saved, ...advanced, placementsUpdated };
+    }, TX_OPTIONS);
 
     await writeAudit(user, match, "UPDATE");
     return ok(updated);
