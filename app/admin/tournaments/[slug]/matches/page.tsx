@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useApi } from "@/hooks/useApi";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
+import { nameOf } from "@/app/components/BracketView";
 
 interface AttributionResult {
   created: number;
@@ -18,7 +19,10 @@ interface MatchParticipant {
   score?: number | null;
   isWinner?: boolean | null;
   isForfeit?: boolean;
+  // Équipe (tournois TEAM) ou joueur (tournois SOLO)
   team?: { name: string; tag: string } | null;
+  player?: { pseudo: string } | null;
+  pseudoUsed?: string | null;
 }
 interface Match {
   id: string;
@@ -39,6 +43,9 @@ interface Tournament {
   name: string;
   slug: string;
 }
+
+/** Le participant est désigné : une équipe ou un joueur solo. */
+const isAssigned = (p?: MatchParticipant) => !!(p?.team || p?.player);
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   SCHEDULED: { label: "Programmé", color: "var(--accent-blue)" },
@@ -223,7 +230,7 @@ function MatchEditor({
   );
 
   const st = STATUS_META[match.status] ?? STATUS_META.SCHEDULED;
-  const bothPresent = !!p1?.team && !!p2?.team;
+  const bothPresent = isAssigned(p1) && isAssigned(p2);
 
   const submit = async () => {
     const anyForfeit = match.participants.some((p) => forfeit[p.id]);
@@ -255,7 +262,7 @@ function MatchEditor({
     <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <span className="text-[0.72rem] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-          {match.round ? `Round ${match.round}` : "Match"}
+          {!match.round ? "Match" : match.round < 0 ? `Loser — round ${-match.round}` : `Round ${match.round}`}
           {match.matchNumber ? ` · #${match.matchNumber}` : ""}
         </span>
         <span
@@ -327,7 +334,7 @@ function ParticipantRow({
   onScore: (v: string) => void;
   onForfeit: (v: boolean) => void;
 }) {
-  const name = participant.team?.name ?? "TBD";
+  const name = nameOf(participant);
   const tag = participant.team?.tag;
 
   return (
@@ -366,7 +373,7 @@ function ParticipantRow({
         min={0}
         inputMode="numeric"
         value={isForfeit ? "" : score}
-        disabled={isForfeit || !participant.team}
+        disabled={isForfeit || !isAssigned(participant)}
         onChange={(e) => onScore(e.target.value)}
         placeholder="—"
         className="w-16 text-center bg-[var(--bg-secondary)] border border-[var(--border)] focus:border-[var(--accent-green)] rounded-lg text-[var(--text-primary)] font-bold px-2 py-1.5 text-[0.9rem] outline-none disabled:opacity-40"
