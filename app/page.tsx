@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { db } from "@/lib/prisma";
+import { withPlayerCounts } from "@/lib/game-players";
 
 // ─── Métadonnées visuelles des jeux (couleur + icône) ────────
 const GAME_META: Record<string, { color: string; icon: string }> = {
@@ -102,7 +103,7 @@ type GameItem = {
   name: string;
   slug: string;
   genre: string | null;
-  _count: { playerProfiles: number };
+  playerCount: number;
 };
 
 type TournamentItem = {
@@ -326,7 +327,7 @@ function GamesSection({ games }: { games: GameItem[] }) {
                     </div>
                     <div className="mt-3 flex items-center gap-1 text-xs font-semibold" style={{ color: meta.color }}>
                       <IconUsers size={12} />
-                      {g._count.playerProfiles} joueur{g._count.playerProfiles !== 1 ? "s" : ""}
+                      {g.playerCount} joueur{g.playerCount !== 1 ? "s" : ""}
                     </div>
                   </div>
                 </Link>
@@ -693,12 +694,13 @@ export default async function HomePage() {
   ];
 
   // ── Jeux actifs (max 4 pour la grille) ────────────────────
-  const games = await db.game.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-    take: 4,
-    include: { _count: { select: { playerProfiles: true } } },
-  });
+  const games = await withPlayerCounts(
+    await db.game.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      take: 4,
+    }),
+  );
 
   // ── Tournois en cours + à venir (ONGOING en premier) ──────
   const [ongoingT, upcomingT] = await Promise.all([
@@ -724,14 +726,11 @@ export default async function HomePage() {
   const tournaments = [...ongoingT, ...upcomingT].slice(0, 3);
 
   // ── Classements par jeu (saison active) ───────────────────
-  const [activeSeason, rankingGames] = await Promise.all([
-    db.season.findFirst({ where: { isActive: true } }),
-    db.game.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, slug: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const rankingGames = await db.game.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, slug: true },
+    orderBy: { name: "asc" },
+  });
 
   const rankingsRaw = await Promise.all(
     rankingGames.map(async (game) => {
@@ -739,7 +738,7 @@ export default async function HomePage() {
         where: {
           gameId: game.id,
           playerId: { not: null },
-          ...(activeSeason ? { seasonId: activeSeason.id } : {}),
+          season: { isActive: true }, // une saison active par jeu
         },
         orderBy: { rank: "asc" },
         take: 3,

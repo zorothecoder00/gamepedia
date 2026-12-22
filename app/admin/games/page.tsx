@@ -14,7 +14,8 @@ interface AdminGame {
   format: string;
   platforms?: string | null;
   isActive: boolean;
-  _count: { playerProfiles: number; tournamentGames: number };
+  playerCount: number;
+  _count: { tournamentGames: number };
 }
 
 const FORMATS = [
@@ -119,7 +120,7 @@ function GameRow({
           )}
         </div>
         <div className="text-[0.76rem] text-[var(--text-muted)] mt-0.5">
-          {[game.genre, game.platforms, `${game._count.tournamentGames} tournois`, `${game._count.playerProfiles} joueurs`]
+          {[game.genre, game.platforms, `${game._count.tournamentGames} tournois`, `${game.playerCount} joueurs`]
             .filter(Boolean)
             .join(" · ")}
         </div>

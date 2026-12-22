@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { ok, created, unauthorized, forbidden, handleApiError, serverError } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { withPlayerCounts } from "@/lib/game-players";
 import { parseBody, gameCreateSchema } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -12,10 +13,10 @@ export async function GET(request: NextRequest) {
       where: all ? {} : { isActive: true },
       orderBy: { name: "asc" },
       include: {
-        _count: { select: { playerProfiles: true, tournamentGames: true } },
+        _count: { select: { tournamentGames: true } },
       },
     });
-    return ok(games);
+    return ok(await withPlayerCounts(games));
   } catch {
     return serverError();
   }

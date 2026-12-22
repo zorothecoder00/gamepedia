@@ -22,7 +22,8 @@ function getGameColor(slug: string) {
 interface Game {
   id: string; slug: string; name: string; genre: string; format: string;
   platforms: string; description: string; logo: string | null;
-  _count: { playerProfiles: number; tournamentGames: number };
+  playerCount: number;
+  _count: { tournamentGames: number };
 }
 
 const PLATFORMS = ["Tous", "PC", "Mobile", "Console"];
@@ -100,7 +101,7 @@ export default function GamesPage() {
                     </div>
                     <div className="flex gap-4 pt-3 border-t border-[var(--border)]">
                       <div>
-                        <div className="font-bold text-[1.1rem]" style={{ color }}>{game._count.playerProfiles}</div>
+                        <div className="font-bold text-[1.1rem]" style={{ color }}>{game.playerCount}</div>
                         <div className="text-[0.7rem] text-[var(--text-muted)]">Joueurs</div>
                       </div>
                       <div>

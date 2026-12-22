@@ -26,7 +26,8 @@ interface Game {
   id: string; slug: string; name: string; genre: string; format: string;
   platforms: string[]; description: string; logo: string | null;
   publisher?: string;
-  _count: { playerProfiles: number; tournamentGames: number };
+  playerCount: number;
+  _count: { tournamentGames: number };
 }
 
 interface Tournament {
@@ -42,7 +43,10 @@ interface RankingEntry {
   team?: { name: string; tag: string; slug: string };
 }
 
-interface Player { id: string; pseudo: string; city?: string; isVerified?: boolean }
+interface Player {
+  id: string; pseudo: string; city: string | null; isVerified: boolean;
+  tournamentsPlayed: number; bestPlacement: number | null;
+}
 
 const TABS = ["Vue d'ensemble", "Classement", "Tournois", "Joueurs"];
 
@@ -72,10 +76,10 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
   const { data: game, loading: loadingGame }         = useApi<Game>(`/api/games/${slug}`);
   const { data: tournaments, loading: loadingTournaments } = useApi<Tournament[]>(`/api/games/${slug}/tournaments`);
   const { data: rankings, loading: loadingRankings } = useApi<RankingEntry[]>(
-    activeTab === 1 ? `/api/rankings/${slug}` : null, [activeTab],
+    activeTab === 1 ? `/api/rankings/${slug}?limit=100` : null, [activeTab],
   );
   const { data: players, loading: loadingPlayers }   = useApi<Player[]>(
-    activeTab === 3 ? `/api/games/${slug}/players` : null, [activeTab],
+    activeTab === 3 ? `/api/games/${slug}/players?limit=100` : null, [activeTab],
   );
 
   const color = game ? getGameColor(game.slug) : "#00c44a";
@@ -119,7 +123,7 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
               </div>
               <p className="text-[0.9rem] text-[var(--text-secondary)] mb-3">{game.description}</p>
               <div className="flex gap-6 flex-wrap">
-                <Stat label="Joueurs"  value={game._count.playerProfiles}  color={color} />
+                <Stat label="Joueurs"  value={game.playerCount}          color={color} />
                 <Stat label="Tournois" value={game._count.tournamentGames} color="var(--accent-gold)" />
                 <Stat label="Format"   value={game.format}                 color="var(--text-secondary)" />
                 {game.publisher && <Stat label="Éditeur" value={game.publisher} color="var(--text-secondary)" />}
@@ -283,11 +287,11 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
             {loadingPlayers ? (
               <p className="text-[var(--text-muted)]">Chargement...</p>
             ) : !players || players.length === 0 ? (
-              <p className="text-[var(--text-muted)]">Aucun joueur inscrit.</p>
+              <p className="text-[var(--text-muted)]">Aucun participant aux tournois de ce jeu.</p>
             ) : (
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
                 {players.map((p) => (
-                  <Link key={p.pseudo} href={`/players/${encodeURIComponent(p.pseudo)}`} className="no-underline">
+                  <Link key={p.id} href={`/players/${encodeURIComponent(p.pseudo)}`} className="no-underline">
                     <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg p-4 flex items-center gap-3 hover:border-[var(--border-bright)] transition-colors">
                       <div
                         className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0"
@@ -301,6 +305,10 @@ export default function GamePage({ params }: { params: Promise<{ slug: string }>
                       <div>
                         <div className="font-semibold text-sm text-[var(--text-primary)]">{p.pseudo}</div>
                         {p.city && <div className="text-[0.75rem] text-[var(--text-muted)]">{p.city}</div>}
+                        <div className="text-[0.75rem] text-[var(--text-muted)]">
+                          {p.tournamentsPlayed} tournoi{p.tournamentsPlayed > 1 ? "s" : ""}
+                          {p.bestPlacement !== null && ` · Meilleure place : ${p.bestPlacement === 1 ? "1er" : `${p.bestPlacement}e`}`}
+                        </div>
                       </div>
                     </div>
                   </Link>
