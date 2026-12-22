@@ -29,13 +29,14 @@ import { db } from "../lib/prisma";
 import type { MatchStatus, TournamentFormat } from "@prisma/client";
 
 type Side = { name: string; score: number | null; winner: boolean | null };
+type Source = { match: number; loser: boolean } | null;
 type CMatch = {
   round: number;
   identifier: number;
   p1: Side | null;
   p2: Side | null;
-  /** Numéros des matchs dont chaque place accueille le vainqueur */
-  winnerOf: [number | null, number | null];
+  /** Match dont chaque place accueille le vainqueur (ou le perdant) */
+  sources: [Source, Source];
   status: MatchStatus;
   startedAt: Date | null;
   forfeited: boolean;
@@ -69,11 +70,12 @@ function fromStoreMatch(m: any): CMatch {
         }
       : null;
   // Grande finale rejouée : ses deux joueurs viennent du même match, dont le
-  // vainqueur n'avance pas forcément → pas de lien.
+  // vainqueur et le perdant n'avancent pas forcément → pas de lien.
   const replay = m.player1_prereq_identifier === m.player2_prereq_identifier;
-  const from = (prereq: number | null, isLoser: boolean) => (replay || isLoser ? null : (prereq ?? null));
+  const from = (prereq: number | null, isLoser: boolean): Source =>
+    replay || prereq == null ? null : { match: prereq, loser: isLoser };
   return {
-    winnerOf: [
+    sources: [
       from(m.player1_prereq_identifier, m.player1_is_prereq_match_loser),
       from(m.player2_prereq_identifier, m.player2_is_prereq_match_loser),
     ],
@@ -159,7 +161,7 @@ function parseSvgPage(html: string): CStage[] | null {
     const side = (p: (typeof r.players)[number]): Side | null =>
       p ? { name: p.name, score: p.score, winner: decided ? p.winner : null } : null;
     return {
-      winnerOf: [null, null], // absent du SVG : déduit de la position (lib/bracket-advance)
+      sources: [null, null], // absent du SVG : déduit de la position (lib/bracket-advance)
       round: xs.indexOf(r.x) + 1,
       identifier: r.identifier,
       p1: side(r.players[0] ?? null),
@@ -301,15 +303,18 @@ async function main() {
         },
       });
 
-      // Relie chaque match à celui que rejoint son vainqueur
+      // Relie chaque match à ceux que rejoignent son vainqueur et son perdant
       const idOf = new Map(stage.matches.map((m) => [m.matchNumber, m.id]));
       for (const m of matches) {
-        for (const [idx, source] of m.winnerOf.entries()) {
-          const sourceId = source === null ? undefined : idOf.get(source);
-          if (!sourceId) continue;
+        for (const [idx, source] of m.sources.entries()) {
+          const sourceId = source ? idOf.get(source.match) : undefined;
+          if (!source || !sourceId) continue;
+          const nextId = idOf.get(m.identifier)!;
           await db.match.update({
             where: { id: sourceId },
-            data: { nextMatchId: idOf.get(m.identifier)!, nextMatchSlot: idx + 1 },
+            data: source.loser
+              ? { loserNextMatchId: nextId, loserNextMatchSlot: idx + 1 }
+              : { nextMatchId: nextId, nextMatchSlot: idx + 1 },
           });
         }
       }

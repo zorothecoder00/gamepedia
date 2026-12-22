@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Prisma } from "@prisma/client";
-import { advanceWinner, nextByPosition } from "./bracket-advance";
+import { advancePlayers, nextByPosition } from "./bracket-advance";
 
 const m = (id: string, round: number, matchNumber: number) => ({ id, round, matchNumber });
 const regular = [m("q1", 1, 1), m("q2", 1, 2), m("q3", 1, 3), m("q4", 1, 4), m("s1", 2, 5), m("s2", 2, 6), m("f", 3, 7)];
@@ -18,14 +18,15 @@ describe("nextByPosition", () => {
   });
 });
 
-describe("advanceWinner", () => {
+describe("advancePlayers", () => {
   const tx = {
     match: { findUnique: vi.fn(), findMany: vi.fn() },
     matchParticipant: { create: vi.fn(), deleteMany: vi.fn() },
   };
-  const run = (winnerId: string | null) =>
-    advanceWinner(tx as unknown as Prisma.TransactionClient, {
-      id: "m1", stageId: "s", nextMatchId: "m2", nextMatchSlot: 2, stage: { format: "DOUBLE_ELIMINATION" },
+  const run = async (winnerId: string | null) => (await runBoth(winnerId)).winnerTo;
+  const runBoth = (winnerId: string | null, loserNextMatchId: string | null = null) =>
+    advancePlayers(tx as unknown as Prisma.TransactionClient, {
+      id: "m1", stageId: "s", nextMatchId: "m2", nextMatchSlot: 2, loserNextMatchId, loserNextMatchSlot: 1, stage: { format: "DOUBLE_ELIMINATION" },
       participants: [
         { id: "a", teamId: null, playerId: "p1" },
         { id: "b", teamId: null, playerId: "p2" },
@@ -65,6 +66,28 @@ describe("advanceWinner", () => {
   it("refuse la correction si le match suivant est joué", async () => {
     next("COMPLETED", [["p8", 1], ["p1", 2]]);
     await expect(run("b")).rejects.toThrow("#9");
+    expect(tx.matchParticipant.deleteMany).not.toHaveBeenCalled();
+  });
+  it("descend le perdant dans son match, et échange les deux après correction", async () => {
+    next("SCHEDULED", []);
+    expect(await runBoth("a", "l1")).toEqual({ winnerTo: { matchNumber: 9 }, loserTo: { matchNumber: 9 } });
+    expect(tx.matchParticipant.create).toHaveBeenCalledWith({
+      data: { matchId: "l1", teamId: null, playerId: "p2", slot: 1 },
+    });
+    vi.clearAllMocks();
+    tx.match.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      matchNumber: 9, status: "SCHEDULED",
+      participants: [where.id === "l1"
+        ? { id: "old-l", teamId: null, playerId: "p2", slot: 1 }
+        : { id: "old-w", teamId: null, playerId: "p1", slot: 2 }],
+    }));
+    await runBoth("b", "l1");
+    expect(tx.matchParticipant.create.mock.calls.map((c) => [c[0].data.matchId, c[0].data.playerId]))
+      .toEqual([["m2", "p2"], ["l1", "p1"]]);
+  });
+  it("garde le perdant revenu en grande finale par le tableau loser", async () => {
+    next("COMPLETED", [["p2", 1], ["p1", 2]]);
+    expect(await run("a")).toEqual({ matchNumber: 9 });
     expect(tx.matchParticipant.deleteMany).not.toHaveBeenCalled();
   });
   it("refuse d'écraser un autre participant", async () => {

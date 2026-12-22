@@ -1,11 +1,15 @@
 // ============================================================
-// GAMEPEDIA TG — Avancement automatique du vainqueur
+// GAMEPEDIA TG — Avancement automatique du vainqueur et du perdant
 //
 // Match suivant : le lien Match.nextMatchId s'il existe (import
 // Challonge). À défaut, il est déduit de la position, uniquement en
 // élimination directe régulière (chaque round a deux fois moins de
 // matchs que le précédent). Dans les autres cas (exemptions, double
 // élimination sans lien), on n'avance personne plutôt que de deviner.
+//
+// Le perdant ne descend (tableau loser, 3e place) que si le lien
+// Match.loserNextMatchId existe : Challonge croise les places, elles
+// ne se déduisent pas de la position.
 // ============================================================
 
 import type { Prisma } from "@prisma/client";
@@ -49,6 +53,8 @@ interface AdvancingMatch {
   stageId: string;
   nextMatchId: string | null;
   nextMatchSlot: number | null;
+  loserNextMatchId: string | null;
+  loserNextMatchSlot: number | null;
   stage: { format: string };
   participants: Entrant[];
 }
@@ -56,43 +62,69 @@ interface AdvancingMatch {
 const sameEntrant = (a: Entrant, b: Entrant) =>
   a.teamId ? a.teamId === b.teamId : !!a.playerId && a.playerId === b.playerId;
 
+type Reached = { matchNumber: number | null } | null;
+
 /**
- * Place le vainqueur dans le match suivant. Si le résultat est corrigé,
- * l'ancien qualifié est remplacé ; sans vainqueur (nul, réinitialisation),
- * il est retiré. Lève AdvanceError si le match suivant a déjà commencé.
- * Renvoie le match rejoint, ou null si personne n'avance.
+ * Place le vainqueur et le perdant dans leurs matchs suivants. Si le
+ * résultat est corrigé, les joueurs déjà placés sont remplacés ; sans
+ * vainqueur (nul, réinitialisation), ils sont retirés. Lève AdvanceError
+ * si un match à modifier a déjà commencé.
  */
-export async function advanceWinner(
+export async function advancePlayers(
   tx: Prisma.TransactionClient,
   match: AdvancingMatch,
   winnerId: string | null,
-): Promise<{ matchNumber: number | null } | null> {
-  let dest: Destination | null = null;
+): Promise<{ winnerTo: Reached; loserTo: Reached }> {
+  const winner = match.participants.find((p) => p.id === winnerId) ?? null;
+  const others = match.participants.filter((p) => p !== winner);
+  const loser = winner && others.length === 1 ? others[0] : null;
+
+  let winnerDest: Destination | null = null;
   if (match.nextMatchId && match.nextMatchSlot) {
-    dest = { matchId: match.nextMatchId, slot: match.nextMatchSlot };
+    winnerDest = { matchId: match.nextMatchId, slot: match.nextMatchSlot };
   } else if (match.stage.format === "SINGLE_ELIMINATION") {
     const siblings = await tx.match.findMany({
       where: { stageId: match.stageId },
       select: { id: true, round: true, matchNumber: true },
     });
-    dest = nextByPosition(siblings, match.id);
+    winnerDest = nextByPosition(siblings, match.id);
   }
-  if (!dest) return null;
+  const loserDest =
+    match.loserNextMatchId && match.loserNextMatchSlot
+      ? { matchId: match.loserNextMatchId, slot: match.loserNextMatchSlot }
+      : null;
 
+  return {
+    winnerTo: winnerDest && (await place(tx, match, winnerDest, winner)),
+    loserTo: loserDest && (await place(tx, match, loserDest, loser)),
+  };
+}
+
+/** Met `entrant` (ou personne) à la place `dest`, réservée aux joueurs de `match`. */
+async function place(
+  tx: Prisma.TransactionClient,
+  match: AdvancingMatch,
+  dest: Destination,
+  entrant: Entrant | null,
+): Promise<Reached> {
   const next = await tx.match.findUnique({
     where: { id: dest.matchId },
     select: { matchNumber: true, status: true, participants: true },
   });
   if (!next) return null;
 
-  const winner = match.participants.find((p) => p.id === winnerId) ?? null;
-  // Ancien(s) qualifié(s) issus de ce match, qui ne sont plus vainqueurs
+  // Joueur de ce match placé là par un résultat précédent. On ne regarde que
+  // cette place : l'autre peut accueillir le même joueur revenu par le
+  // tableau loser (perdant de la finale winner en grande finale).
   const outdated = next.participants.filter(
-    (n) => match.participants.some((p) => sameEntrant(p, n)) && !(winner && sameEntrant(winner, n)),
+    (n) =>
+      (n.slot === null || n.slot === dest.slot) &&
+      match.participants.some((p) => sameEntrant(p, n)) &&
+      !(entrant && sameEntrant(entrant, n)),
   );
-  const present = !!winner && next.participants.some((n) => sameEntrant(winner, n));
-  const reached = winner ? { matchNumber: next.matchNumber } : null;
-  if (outdated.length === 0 && (present || !winner)) return reached;
+  const present = !!entrant && next.participants.some((n) => sameEntrant(entrant, n));
+  const reached = entrant ? { matchNumber: next.matchNumber } : null;
+  if (outdated.length === 0 && (present || !entrant)) return reached;
 
   const label = next.matchNumber ? `Le match suivant (#${next.matchNumber})` : "Le match suivant";
   if (next.status !== "SCHEDULED" && next.status !== "CANCELLED") {
@@ -102,13 +134,13 @@ export async function advanceWinner(
   if (outdated.length > 0) {
     await tx.matchParticipant.deleteMany({ where: { id: { in: outdated.map((o) => o.id) } } });
   }
-  if (winner && !present) {
-    const others = next.participants.filter((n) => !outdated.includes(n));
-    if (others.length >= 2 || others.some((o) => o.slot === dest.slot)) {
-      throw new AdvanceError(`${label} a déjà un autre participant à la place du vainqueur.`);
+  if (entrant && !present) {
+    const remaining = next.participants.filter((n) => !outdated.includes(n));
+    if (remaining.length >= 2 || remaining.some((r) => r.slot === dest.slot)) {
+      throw new AdvanceError(`${label} a déjà un autre participant à cette place.`);
     }
     await tx.matchParticipant.create({
-      data: { matchId: dest.matchId, teamId: winner.teamId, playerId: winner.playerId, slot: dest.slot },
+      data: { matchId: dest.matchId, teamId: entrant.teamId, playerId: entrant.playerId, slot: dest.slot },
     });
   }
   return reached;

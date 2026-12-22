@@ -47,6 +47,8 @@ interface Tournament {
 /** Le participant est désigné : une équipe ou un joueur solo. */
 const isAssigned = (p?: MatchParticipant) => !!(p?.team || p?.player);
 
+type Reached = { matchNumber?: number | null } | null;
+
 const STATUS_META: Record<string, { label: string; color: string }> = {
   SCHEDULED: { label: "Programmé", color: "var(--accent-blue)" },
   ONGOING: { label: "En cours", color: "var(--accent-green)" },
@@ -222,7 +224,7 @@ function MatchEditor({
   );
   const [notes, setNotes] = useState(match.notes ?? "");
 
-  const save = useMutation<{ advancedTo?: { matchNumber?: number | null } | null }>(
+  const save = useMutation<{ winnerTo?: Reached; loserTo?: Reached }>(
     `/api/matches/${match.id}/result`,
     "POST",
   );
@@ -246,11 +248,13 @@ function MatchEditor({
     };
     const r = await save.mutate(payload);
     if (r) {
-      const next = r.advancedTo;
+      const to = (m: Reached | undefined) => (m?.matchNumber ? `match #${m.matchNumber}` : "match suivant");
       toast.success(
-        next
-          ? `Résultat enregistré. Vainqueur qualifié pour le match suivant${next.matchNumber ? ` (#${next.matchNumber})` : ""}.`
-          : "Résultat enregistré.",
+        [
+          "Résultat enregistré.",
+          r.winnerTo && `Vainqueur → ${to(r.winnerTo)}.`,
+          r.loserTo && `Perdant → ${to(r.loserTo)}.`,
+        ].filter(Boolean).join(" "),
       );
       onSaved();
     }

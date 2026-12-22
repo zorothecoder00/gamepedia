@@ -574,6 +574,12 @@ model Match {
   nextMatchSlot   Int?
   previousMatches Match[] @relation("NextMatch")
 
+  // Match que rejoint le perdant (tableau loser, match pour la 3e place)
+  loserNextMatchId     String?
+  loserNextMatch       Match?  @relation("LoserNextMatch", fields: [loserNextMatchId], references: [id], onDelete: SetNull)
+  loserNextMatchSlot   Int?
+  loserPreviousMatches Match[] @relation("LoserNextMatch")
+
   scheduledAt DateTime?
   startedAt   DateTime?
   endedAt     DateTime?
@@ -592,6 +598,7 @@ model Match {
   playerPerformances PlayerMatchPerformance[]
 
   @@index([nextMatchId])
+  @@index([loserNextMatchId])
   @@map("matches")
 }
 
