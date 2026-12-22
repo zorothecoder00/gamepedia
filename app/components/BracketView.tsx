@@ -261,11 +261,57 @@ function RoundRobinStage({ stage }: { stage: BracketStage }) {
   );
 }
 
+// ── Liste des résultats ───────────────────────────────────────
+
+const isGroupStage = (s: BracketStage) => s.format === "ROUND_ROBIN" || s.format === "SWISS";
+
+/** Nom du tour d'un match, ex. "Finale", "Loser — tour 2", "Tour 3". */
+export function roundLabel(stage: BracketStage, match: BracketMatch): string {
+  const round = match.round ?? 1;
+  if (isGroupStage(stage)) return `Tour ${round}`;
+  const losers = round < 0;
+  const sameSide = stage.matches.filter((m) => ((m.round ?? 1) < 0) === losers);
+  const rounds = new Set(sameSide.map((m) => Math.abs(m.round ?? 1)));
+  if (rounds.size === 1 && !losers && stage.format !== "DOUBLE_ELIMINATION") return "";
+  const maxRound = Math.max(...rounds);
+  return eliminationLabel(Math.abs(round), maxRound, stage.format === "DOUBLE_ELIMINATION", losers);
+}
+
+/**
+ * Matchs du plus décisif au moins décisif, pour la liste des résultats :
+ * 1. élimination simple : par distance à la finale, toutes phases
+ *    confondues (le match pour la 3e place suit donc la finale) ;
+ * 2. double élimination : numéros de match décroissants (Challonge
+ *    numérote dans l'ordre du tournoi : grande finale en haut) ;
+ * 3. poules : en remontant les tours.
+ */
+export function resultsOrder(stages: BracketStage[]): { stage: BracketStage; match: BracketMatch }[] {
+  type Item = { stage: BracketStage; match: BracketMatch };
+  const byNumberDesc = (a: Item, b: Item) =>
+    (b.match.matchNumber ?? 0) - (a.match.matchNumber ?? 0) ||
+    Math.abs(b.match.round ?? 0) - Math.abs(a.match.round ?? 0);
+  const items = (list: BracketStage[]) => list.flatMap((stage) => stage.matches.map((match) => ({ stage, match })));
+
+  const single = stages.filter((s) => !isGroupStage(s) && s.format !== "DOUBLE_ELIMINATION");
+  const maxRound = new Map(single.map((s) => [s.id, Math.max(...s.matches.map((m) => m.round ?? 1))]));
+  const fromEnd = (i: Item) => maxRound.get(i.stage.id)! - (i.match.round ?? 1);
+  const singleItems = items(single).sort(
+    (a, b) => fromEnd(a) - fromEnd(b) || a.stage.stageNumber - b.stage.stageNumber || byNumberDesc(a, b),
+  );
+
+  const doubleItems = stages
+    .filter((s) => s.format === "DOUBLE_ELIMINATION")
+    .flatMap((s) => items([s]).sort(byNumberDesc));
+  const groupItems = stages.filter(isGroupStage).flatMap((s) => items([s]).sort(byNumberDesc));
+
+  return [...doubleItems, ...singleItems, ...groupItems];
+}
+
 // ── Vue complète ──────────────────────────────────────────────
 
 export default function BracketView({ stages }: { stages: BracketStage[] }) {
   const visible = stages.filter((s) => s.matches.length > 0);
-  const groups = visible.filter((s) => s.format === "ROUND_ROBIN" || s.format === "SWISS");
+  const groups = visible.filter(isGroupStage);
   const brackets = visible.filter((s) => !groups.includes(s));
 
   return (

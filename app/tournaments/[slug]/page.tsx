@@ -2,7 +2,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
-import BracketView, { type BracketStage } from "../../components/BracketView";
+import BracketView, { type BracketStage, resultsOrder, roundLabel } from "../../components/BracketView";
 import { useApi } from "@/hooks/useApi";
 
 const BRACKET_REFRESH_MS = 25_000;
@@ -263,15 +263,19 @@ export default function TournamentPage({ params }: { params: Promise<{ slug: str
               <p className="text-[var(--text-muted)]">Aucun résultat disponible.</p>
             ) : (
               <div className="flex flex-col gap-2.5">
-                {bracket.flatMap((stage) =>
-                  stage.matches.map((match) => {
+                {/* Du dernier carré vers les poules */}
+                {resultsOrder(bracket).map(({ stage, match }) => {
                     const [p1, p2] = match.participants;
                     if (!p1 || !p2) return null;
                     const n1 = p1.team?.name ?? p1.player?.pseudo ?? "TBD";
                     const n2 = p2.team?.name ?? p2.player?.pseudo ?? "TBD";
+                    const label = roundLabel(stage, match);
                     return (
                       <div key={match.id} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg px-5 py-3.5 flex items-center gap-4 flex-wrap">
-                        <span className="text-[0.72rem] font-semibold uppercase tracking-wide text-[var(--text-muted)] min-w-[130px]">{stage.name}</span>
+                        <span className="text-[0.72rem] font-semibold uppercase tracking-wide text-[var(--text-muted)] min-w-[190px]">
+                          {stage.name}
+                          {label && <span className="block normal-case tracking-normal font-normal text-[var(--text-secondary)]">{label}</span>}
+                        </span>
                         <div className="flex-1 flex items-center gap-3.5">
                           <span className={`text-[0.9rem] flex-1 text-right ${p1.isWinner ? "font-bold text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>{n1}</span>
                           <span className="font-black text-base text-[var(--text-primary)] bg-[var(--bg-primary)] px-3 py-1 rounded whitespace-nowrap">
@@ -281,8 +285,7 @@ export default function TournamentPage({ params }: { params: Promise<{ slug: str
                         </div>
                       </div>
                     );
-                  })
-                )}
+                })}
               </div>
             )}
           </div>
