@@ -796,13 +796,22 @@ model PlayerAchievement {
 // NEWS & CONTENU ÉDITORIAL
 // ============================================================
 
+enum ArticleCategory {
+  RESULTATS
+  ANALYSE
+  ANNONCE
+  PORTRAIT
+  ACTUALITE
+}
+
 model Article {
-  id         String  @id @default(cuid())
+  id         String          @id @default(cuid())
   title      String
-  slug       String  @unique
+  slug       String          @unique
   excerpt    String?
   content    String // Markdown
   coverImage String?
+  category   ArticleCategory @default(ACTUALITE)
 
   authorId   String?
   // Pas de FK forte vers User pour flexibilité

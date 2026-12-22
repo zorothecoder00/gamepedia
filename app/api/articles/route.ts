@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
+import { isArticleCategory } from "@/lib/article-category";
 import { tagMatchesGame } from "@/lib/game-series";
 import { parseBody, articleCreateSchema } from "@/lib/validation";
 
@@ -13,6 +14,8 @@ export async function GET(request: NextRequest) {
     // ?status=all|draft|published (défaut : published, usage public)
     const status = sp.get("status") ?? "published";
 
+    const category = sp.get("category");
+
     // ?game=ea-fc : un article est relié à un jeu par ses tags, saisis librement.
     // On retient donc, parmi les tags existants, ceux qui désignent ce jeu.
     const game = sp.get("game");
@@ -22,6 +25,7 @@ export async function GET(request: NextRequest) {
 
     const where = {
       ...(status === "all" ? {} : { isPublished: status !== "draft" }),
+      ...(isArticleCategory(category) && { category }),
       AND: [
         ...(tag ? [{ tags: { has: tag } }] : []),
         ...(gameTags ? [{ tags: { hasSome: [...new Set(gameTags)] } }] : []),
@@ -35,7 +39,7 @@ export async function GET(request: NextRequest) {
         take: limit,
         orderBy: status === "published" ? { publishedAt: "desc" } : { updatedAt: "desc" },
         select: {
-          id: true, title: true, slug: true, excerpt: true, coverImage: true,
+          id: true, title: true, slug: true, excerpt: true, coverImage: true, category: true,
           tags: true, publishedAt: true, authorName: true, isPublished: true, updatedAt: true,
         },
       }),

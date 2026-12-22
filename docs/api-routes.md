@@ -174,7 +174,7 @@ Toutes les routes sont sous `/api/`. Le préfixe complet est `/api/[route]`.
 
 | Méthode | Route | Description |
 |---------|-------|-------------|
-| `GET` | `/api/articles` | Lister les articles publiés (filtres : tag, game — jeu ou série, reconnu dans les tags) |
+| `GET` | `/api/articles` | Lister les articles publiés (filtres : category, tag, game — jeu ou série, reconnu dans les tags) |
 | `POST` | `/api/articles` | Créer un article (mod/admin) |
 | `GET` | `/api/articles/[slug]` | Lire un article |
 | `PATCH` | `/api/articles/[slug]` | Modifier un article (mod/admin) |

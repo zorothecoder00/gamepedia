@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
+import type { ArticleCategory } from "@prisma/client";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useApi } from "@/hooks/useApi";
 import { useMutation } from "@/hooks/useMutation";
 import { useAuth } from "@/hooks/useAuth";
+import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY_KEYS } from "@/lib/article-category";
 
 interface ArticleListItem {
   id: string;
@@ -12,6 +14,7 @@ interface ArticleListItem {
   slug: string;
   excerpt?: string | null;
   tags: string[];
+  category: ArticleCategory;
   isPublished: boolean;
   updatedAt: string;
 }
@@ -180,7 +183,7 @@ function ArticleRow({
           </span>
         </div>
         <div className="text-[0.74rem] text-[var(--text-muted)] mt-0.5">
-          {article.tags.length > 0 ? article.tags.join(", ") + " · " : ""}
+          {ARTICLE_CATEGORIES[article.category].label} · {article.tags.length > 0 ? article.tags.join(", ") + " · " : ""}
           maj {new Date(article.updatedAt).toLocaleDateString("fr-FR")}
         </div>
       </div>
@@ -261,6 +264,7 @@ function EditorForm({
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? "");
+  const [category, setCategory] = useState<ArticleCategory>(initial?.category ?? "ACTUALITE");
   const [tags, setTags] = useState((initial?.tags ?? []).join(", "));
   const [content, setContent] = useState(initial?.content ?? "");
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -278,12 +282,13 @@ function EditorForm({
     if (!content.trim()) return toast.error("Le contenu est requis.");
     const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
     const payload = isEdit
-      ? { title: title.trim(), excerpt: excerpt.trim() || null, content, tags: tagList }
+      ? { title: title.trim(), excerpt: excerpt.trim() || null, content, category, tags: tagList }
       : {
           title: title.trim(),
           slug: slugify(title),
           excerpt: excerpt.trim() || null,
           content,
+          category,
           tags: tagList,
           authorName: authorName ?? "Rédaction",
           isPublished: false,
@@ -312,7 +317,13 @@ function EditorForm({
           <p className="text-[0.7rem] text-[var(--text-muted)] -mt-1">slug : /{slugify(title) || "…"}</p>
         )}
         <input value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Extrait (optionnel)" className={field} />
-        <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Tags séparés par des virgules" className={field} />
+        <label className="flex flex-col gap-1 text-[0.75rem] text-[var(--text-muted)]">
+          Catégorie
+          <select value={category} onChange={(e) => setCategory(e.target.value as ArticleCategory)} className={`${field} cursor-pointer`}>
+            {ARTICLE_CATEGORY_KEYS.map((c) => <option key={c} value={c}>{ARTICLE_CATEGORIES[c].label}</option>)}
+          </select>
+        </label>
+        <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Tags séparés par des virgules (dont le jeu, ex. FC 27)" className={field} />
 
         {/* Onglets écriture / aperçu */}
         <div className="flex gap-1 border-b border-[var(--border)]">

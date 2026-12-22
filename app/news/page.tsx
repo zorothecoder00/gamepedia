@@ -1,25 +1,17 @@
 "use client";
 import Link from "next/link";
+import type { ArticleCategory } from "@prisma/client";
+import CategoryBadge from "../components/CategoryBadge";
 import GameTag from "../components/GameTag";
+import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY_KEYS } from "@/lib/article-category";
 import { useApi } from "@/hooks/useApi";
 import { usePageParam, useQueryParam } from "@/hooks/useQueryParam";
 
 interface Article {
   id: string; slug: string; title: string; excerpt?: string;
-  coverUrl?: string; category: string; publishedAt: string;
-  author: { username: string };
+  coverImage: string | null; category: ArticleCategory; publishedAt: string;
   tags?: string[];
-  readTime?: number;
 }
-
-const CATEGORIES = ["Toutes", "Résultats", "Analyse", "Annonce", "Portrait", "Actualité"];
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Résultats: "var(--accent-green)", Analyse: "var(--accent-blue)",
-  Annonce: "var(--tier-s)", Portrait: "var(--tier-a)", Actualité: "var(--text-muted)",
-};
-
-const CATEGORY_ICONS: Record<string, string> = { Résultats: "🏆", Portrait: "🎮", Annonce: "📢" };
 
 export default function NewsPage() {
   const [category, setCategory] = useQueryParam("category");
@@ -48,15 +40,14 @@ export default function NewsPage() {
 
       {/* Filters */}
       <div className="flex gap-2 mb-8 flex-wrap">
-        {CATEGORIES.map((cat) => {
-          const val = cat === "Toutes" ? "" : cat;
+        {(["", ...ARTICLE_CATEGORY_KEYS] as const).map((val) => {
           return (
             <button
-              key={cat}
+              key={val}
               onClick={() => { setCategory(val); setPage(1); }}
               className={`px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-[0.82rem] cursor-pointer transition-colors ${category === val ? "bg-[var(--accent-green)] text-black font-semibold" : "bg-[var(--bg-card)] text-[var(--text-secondary)]"}`}
             >
-              {cat}
+              {val ? ARTICLE_CATEGORIES[val].label : "Toutes"}
             </button>
           );
         })}
@@ -85,21 +76,16 @@ export default function NewsPage() {
                 <div
                   className="flex items-center justify-center text-[4rem] border-r border-[var(--border)]"
                   style={{
-                    background: featured.coverUrl
-                      ? `url(${featured.coverUrl}) center/cover`
+                    background: featured.coverImage
+                      ? `url(${featured.coverImage}) center/cover`
                       : "linear-gradient(135deg, rgba(0,230,118,0.15), rgba(79,195,247,0.08))",
                   }}
                 >
-                  {!featured.coverUrl && (CATEGORY_ICONS[featured.category] ?? "📰")}
+                  {!featured.coverImage && (ARTICLE_CATEGORIES[featured.category].icon)}
                 </div>
                 <div className="p-7">
                   <div className="flex items-center gap-2 mb-3">
-                    <span
-                      className="text-[0.7rem] font-bold px-2 py-0.5 rounded"
-                      style={{ background: `${CATEGORY_COLORS[featured.category] ?? "var(--text-muted)"}22`, color: CATEGORY_COLORS[featured.category] ?? "var(--text-muted)" }}
-                    >
-                      {featured.category}
-                    </span>
+                    <CategoryBadge category={featured.category} />
                     <span className="text-[var(--accent-green)] text-[0.72rem] font-semibold bg-[rgba(0,230,118,0.1)] px-1.5 py-0.5 rounded">
                       À la une
                     </span>
@@ -113,7 +99,6 @@ export default function NewsPage() {
                   )}
                   <div className="text-[0.75rem] text-[var(--text-muted)]">
                     {new Date(featured.publishedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-                    {featured.readTime && ` · ${featured.readTime} min de lecture`}
                   </div>
                 </div>
               </div>
@@ -128,21 +113,16 @@ export default function NewsPage() {
                   <div
                     className="h-[120px] flex items-center justify-center text-[2.5rem] border-b border-[var(--border)]"
                     style={{
-                      background: article.coverUrl
-                        ? `url(${article.coverUrl}) center/cover`
+                      background: article.coverImage
+                        ? `url(${article.coverImage}) center/cover`
                         : "linear-gradient(135deg, var(--bg-secondary), var(--bg-card-hover))",
                     }}
                   >
-                    {!article.coverUrl && (CATEGORY_ICONS[article.category] ?? "📰")}
+                    {!article.coverImage && (ARTICLE_CATEGORIES[article.category].icon)}
                   </div>
                   <div className="p-[1.125rem] flex-1 flex flex-col">
                     <div className="mb-2.5">
-                      <span
-                        className="text-[0.68rem] font-bold px-1.5 py-0.5 rounded"
-                        style={{ background: `${CATEGORY_COLORS[article.category] ?? "var(--text-muted)"}22`, color: CATEGORY_COLORS[article.category] ?? "var(--text-muted)" }}
-                      >
-                        {article.category}
-                      </span>
+                      <CategoryBadge category={article.category} />
                     </div>
                     <h3 className="font-bold text-[0.92rem] text-[var(--text-primary)] leading-snug mb-2 flex-1">{article.title}</h3>
                     {article.excerpt && (
@@ -155,7 +135,6 @@ export default function NewsPage() {
                     )}
                     <div className="text-[0.72rem] text-[var(--text-muted)] border-t border-[var(--border)] pt-2.5">
                       {new Date(article.publishedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}
-                      {article.readTime && ` · ${article.readTime} min`}
                     </div>
                   </div>
                 </div>

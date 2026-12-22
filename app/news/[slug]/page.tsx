@@ -1,21 +1,19 @@
 "use client";
 import { use } from "react";
 import Link from "next/link";
+import type { ArticleCategory } from "@prisma/client";
+import CategoryBadge from "../../components/CategoryBadge";
 import GameTag from "../../components/GameTag";
 import MarkdownContent from "../../components/MarkdownContent";
 import { useApi } from "@/hooks/useApi";
+import { ARTICLE_CATEGORIES } from "@/lib/article-category";
 
 interface Article {
   id: string; slug: string; title: string; excerpt?: string;
-  content: string; coverUrl?: string; category: string;
-  publishedAt: string; tags?: string[]; readTime?: number;
-  author: { username: string };
+  content: string; coverImage: string | null; category: ArticleCategory;
+  publishedAt: string | null; tags?: string[];
+  authorName: string | null;
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Résultats: "var(--accent-green)", Analyse: "var(--accent-blue)",
-  Annonce: "var(--tier-s)", Portrait: "var(--tier-a)", Actualité: "var(--text-muted)",
-};
 
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -33,7 +31,8 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     );
   }
 
-  const catColor = CATEGORY_COLORS[article.category] ?? "var(--text-muted)";
+  const category = ARTICLE_CATEGORIES[article.category];
+  const author = article.authorName || "Rédaction";
 
   return (
     <div className="max-w-[1280px] mx-auto px-6 py-8">
@@ -41,22 +40,18 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       <div className="flex gap-1.5 items-center mb-6 text-[0.8rem]">
         <Link href="/news" className="text-[var(--text-muted)] no-underline hover:text-[var(--text-secondary)]">Actualités</Link>
         <span className="text-[var(--border-bright)]">›</span>
-        <span className="text-[var(--text-secondary)]">{article.category}</span>
+        <span className="text-[var(--text-secondary)]">{category.label}</span>
       </div>
 
       <div className="grid [grid-template-columns:1fr_300px] gap-10">
         <article>
           {/* Meta */}
           <div className="flex items-center gap-2 mb-4">
-            <span
-              className="text-[0.72rem] font-bold px-2 py-0.5 rounded"
-              style={{ background: `${catColor}22`, color: catColor }}
-            >
-              {article.category}
-            </span>
+            <CategoryBadge category={article.category} />
             <span className="text-[var(--text-muted)] text-[0.78rem]">
-              {new Date(article.publishedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-              {article.readTime && ` · ${article.readTime} min de lecture`}
+              {article.publishedAt
+                ? new Date(article.publishedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+                : "Brouillon"}
             </span>
           </div>
 
@@ -72,12 +67,12 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           <div
             className="h-60 rounded-xl mb-8 border border-[var(--border)] flex items-center justify-center text-[4rem]"
             style={{
-              background: article.coverUrl
-                ? `url(${article.coverUrl}) center/cover`
+              background: article.coverImage
+                ? `url(${article.coverImage}) center/cover`
                 : "linear-gradient(135deg, rgba(0,230,118,0.12), rgba(79,195,247,0.06))",
             }}
           >
-            {!article.coverUrl && "🏆"}
+            {!article.coverImage && category.icon}
           </div>
 
           {/* Content */}
@@ -95,10 +90,10 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           {/* Author */}
           <div className="flex items-center gap-3.5 mt-8 pt-6 border-t border-[var(--border)]">
             <div className="w-11 h-11 rounded-full flex items-center justify-center text-black font-bold text-sm shrink-0 bg-gradient-to-br from-[var(--accent-green)] to-[var(--accent-blue)]">
-              {article.author.username.slice(0, 2).toUpperCase()}
+              {author.slice(0, 2).toUpperCase()}
             </div>
             <div>
-              <div className="font-semibold text-sm text-[var(--text-primary)]">{article.author.username}</div>
+              <div className="font-semibold text-sm text-[var(--text-primary)]">{author}</div>
               <div className="text-[0.75rem] text-[var(--text-muted)]">Rédaction GamePedia TG</div>
             </div>
           </div>

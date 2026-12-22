@@ -8,6 +8,7 @@
 
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { ARTICLE_CATEGORY_KEYS } from "./article-category";
 
 export async function parseBody<T>(request: NextRequest, schema: z.ZodType<T>): Promise<T> {
   const json = await request.json();
@@ -379,6 +380,7 @@ export const articleCreateSchema = z.object({
   content: z.string().min(1),
   coverImage: z.string().max(500).optional().nullable(),
   authorName: z.string().max(120).optional().nullable(),
+  category: z.enum(ARTICLE_CATEGORY_KEYS).optional(),
   tags: z.array(z.string().max(40)).optional(),
   isPublished: z.boolean().optional(),
 });
