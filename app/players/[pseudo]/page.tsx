@@ -193,6 +193,7 @@ export default function PlayerPage({ params }: { params: Promise<{ pseudo: strin
                         <div className="font-semibold text-[0.9rem] text-[var(--text-primary)]">{entry.tournament.name}</div>
                         <div className="text-[0.75rem] text-[var(--text-muted)]">
                           {new Date(entry.tournament.startDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
+                          {entry.pseudoUsed && <> · sous « {entry.pseudoUsed} »</>}
                         </div>
                       </div>
                       <TierBadge tier={entry.tournament.tier} small />

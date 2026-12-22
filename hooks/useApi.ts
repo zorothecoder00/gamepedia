@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { toast } from "sonner";
 
 interface ApiState<T> {
@@ -31,12 +31,18 @@ export function useApi<T>(
 
   const headersStr = headers ? JSON.stringify(headers) : null;
 
+  // Seule la dernière requête lancée compte : une réponse plus lente à une
+  // requête précédente ne doit pas écraser le résultat courant.
+  const lastRequest = useRef(0);
+
   const refetch = useCallback(() => {
     if (!url) return;
+    const request = ++lastRequest.current;
     setState((s) => ({ ...s, loading: true, error: null }));
     fetch(url, headersStr ? { headers: JSON.parse(headersStr) as Record<string, string> } : undefined)
       .then((r) => r.json())
       .then((res) => {
+        if (request !== lastRequest.current) return;
         if (res.error) {
           setState((s) => ({ ...s, loading: false, error: res.error }));
           if (!silent) toast.error(res.error);
@@ -50,6 +56,7 @@ export function useApi<T>(
         }
       })
       .catch(() => {
+        if (request !== lastRequest.current) return;
         const msg = "Erreur réseau";
         setState((s) => ({ ...s, loading: false, error: msg }));
         if (!silent) toast.error(msg);

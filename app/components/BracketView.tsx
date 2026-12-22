@@ -15,6 +15,8 @@ export interface BracketParticipant {
   isWinner?: boolean | null;
   team?: { name: string; tag: string } | null;
   player?: { pseudo: string } | null;
+  /** Pseudo porté dans ce tournoi, affiché à la place du pseudo principal */
+  pseudoUsed?: string | null;
 }
 export interface BracketMatch {
   id: string;
@@ -31,7 +33,8 @@ export interface BracketStage {
   matches: BracketMatch[];
 }
 
-const nameOf = (p?: BracketParticipant) => p?.team?.name ?? p?.player?.pseudo ?? "TBD";
+export const nameOf = (p?: BracketParticipant) =>
+  p?.team?.name ?? p?.pseudoUsed ?? p?.player?.pseudo ?? "TBD";
 
 function Name({ p, className }: { p?: BracketParticipant; className: string }) {
   if (p?.player && !p.team) {
@@ -40,7 +43,7 @@ function Name({ p, className }: { p?: BracketParticipant; className: string }) {
         href={`/players/${encodeURIComponent(p.player.pseudo)}`}
         className={`${className} no-underline hover:underline`}
       >
-        {p.player.pseudo}
+        {nameOf(p)}
       </Link>
     );
   }
@@ -164,7 +167,7 @@ interface Row {
 function standings(matches: BracketMatch[]): Row[] {
   const rows = new Map<string, Row>();
   const row = (p: BracketParticipant) => {
-    const key = nameOf(p);
+    const key = p.team?.name ?? p.player?.pseudo ?? "TBD";
     if (!rows.has(key)) rows.set(key, { key, p, played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
     return rows.get(key)!;
   };
@@ -186,7 +189,7 @@ function standings(matches: BracketMatch[]): Row[] {
     }
   }
   return [...rows.values()].sort(
-    (x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.key.localeCompare(y.key),
+    (x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || nameOf(x.p).localeCompare(nameOf(y.p)),
   );
 }
 

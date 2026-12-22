@@ -1,12 +1,23 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PlayerCard, { PlayerCardData } from "../components/PlayerCard";
 import { useApi } from "@/hooks/useApi";
+import { otherPseudos } from "@/lib/player-search";
 
 interface ApiPlayer {
-  id: string; pseudo: string; city?: string; region?: string; isVerified?: boolean;
+  id: string; pseudo: string; name?: string | null; aliases: { pseudo: string }[]; city?: string; region?: string; isVerified?: boolean;
   gameProfiles: { game: { name: string; slug: string } }[];
   teamMembers: { team: { name: string; tag: string; slug: string } }[];
+}
+
+/** Valeur retardée, pour ne pas lancer une requête à chaque frappe. */
+function useDebounced(value: string, delay = 250) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
 }
 
 export default function PlayersPage() {
@@ -15,20 +26,22 @@ export default function PlayersPage() {
   const [cityFilter, setCityFilter] = useState("");
   const [page, setPage] = useState(1);
 
+  const searchQuery = useDebounced(search.trim());
+  const cityQuery = useDebounced(cityFilter.trim());
+
   const params = new URLSearchParams();
-  if (search) params.set("search", search);
+  if (searchQuery) params.set("search", searchQuery);
   if (gameFilter) params.set("game", gameFilter);
-  if (cityFilter) params.set("city", cityFilter);
+  if (cityQuery) params.set("city", cityQuery);
   params.set("page", String(page));
 
   const { data: players, meta, loading } = useApi<ApiPlayer[]>(
     `/api/players?${params.toString()}`,
-    [search, gameFilter, cityFilter, page],
   );
   const { data: games } = useApi<{ name: string; slug: string }[]>("/api/games");
 
   const toCardData = (p: ApiPlayer): PlayerCardData => ({
-    pseudo: p.pseudo, city: p.city, isVerified: p.isVerified,
+    pseudo: p.pseudo, name: p.name, otherPseudos: otherPseudos(p), city: p.city, isVerified: p.isVerified,
     games: p.gameProfiles.map((gp) => gp.game.name),
   });
 
@@ -37,7 +50,11 @@ export default function PlayersPage() {
       <div className="mb-8">
         <h1 className="text-[2rem] font-black text-[var(--text-primary)] mb-2">Annuaire des Joueurs</h1>
         <p className="text-[0.95rem] text-[var(--text-secondary)]">
-          {loading ? "Chargement..." : `${meta?.total ?? 0} joueurs inscrits sur GamePedia TG`}
+          {!meta
+            ? loading ? "Chargement..." : ""
+            : searchQuery || cityQuery || gameFilter
+              ? `${meta.total} joueur${meta.total > 1 ? "s" : ""} trouvé${meta.total > 1 ? "s" : ""}`
+              : `${meta.total} joueurs inscrits sur GamePedia TG`}
         </p>
       </div>
 
@@ -46,7 +63,7 @@ export default function PlayersPage() {
         <div className="flex-1 min-w-[200px]">
           <input
             type="text"
-            placeholder="Rechercher un joueur..."
+            placeholder="Rechercher par pseudo (actuel ou ancien) ou nom..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="w-full bg-[var(--bg-primary)] border border-[var(--border)] rounded-lg text-[var(--text-primary)] px-3.5 py-2 text-sm outline-none"
@@ -69,7 +86,7 @@ export default function PlayersPage() {
         />
       </div>
 
-      {loading ? (
+      {loading && !players ? (
         <div className="text-center py-12 text-[var(--text-muted)]">Chargement...</div>
       ) : !players || players.length === 0 ? (
         <div className="text-center py-12 text-[var(--text-muted)]">Aucun joueur trouvé.</div>

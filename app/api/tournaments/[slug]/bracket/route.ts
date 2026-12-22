@@ -10,6 +10,13 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const tournament = await db.tournament.findUnique({ where: { slug }, select: { id: true } });
     if (!tournament) return notFound("Tournoi introuvable");
 
+    // Pseudo porté par chaque joueur dans CE tournoi (peut différer du principal)
+    const entries = await db.tournamentParticipant.findMany({
+      where: { tournamentId: tournament.id, playerId: { not: null } },
+      select: { playerId: true, pseudoUsed: true },
+    });
+    const pseudoUsed = new Map(entries.map((e) => [e.playerId, e.pseudoUsed]));
+
     const stages = await db.tournamentStage.findMany({
       where: { tournamentId: tournament.id },
       orderBy: { stageNumber: "asc" },
@@ -30,7 +37,18 @@ export async function GET(_request: NextRequest, { params }: Params) {
       },
     });
 
-    return ok(stages);
+    return ok(
+      stages.map((stage) => ({
+        ...stage,
+        matches: stage.matches.map((match) => ({
+          ...match,
+          participants: match.participants.map((p) => ({
+            ...p,
+            pseudoUsed: pseudoUsed.get(p.playerId) ?? null,
+          })),
+        })),
+      })),
+    );
   } catch {
     return serverError();
   }

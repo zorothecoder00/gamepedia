@@ -3,20 +3,50 @@ import { db } from "@/lib/prisma";
 import { paginated, created, unauthorized, forbidden, handleApiError, serverError, getPagination } from "@/lib/api";
 import { getAuthUser, isStaff } from "@/lib/auth";
 import { parseBody, playerCreateSchema } from "@/lib/validation";
+import { normalizeSearch, playerSearchRank } from "@/lib/player-search";
+
+const LIST_SELECT = {
+  id: true, pseudo: true, name: true, city: true, region: true, isVerified: true, isActive: true,
+  aliases: { select: { pseudo: true }, orderBy: { createdAt: "asc" as const } },
+  gameProfiles: { select: { game: { select: { name: true, slug: true } } } },
+  teamMemberships: {
+    where: { leftAt: null },
+    select: { team: { select: { name: true, tag: true, slug: true } } },
+  },
+};
 
 export async function GET(request: NextRequest) {
   try {
     const sp = request.nextUrl.searchParams;
     const { page, limit, skip } = getPagination(sp);
-    const search = sp.get("search") ?? undefined;
+    const search = sp.get("search")?.trim();
     const game = sp.get("game") ?? undefined;
-    const city = sp.get("city") ?? undefined;
+    const city = sp.get("city")?.trim();
 
     const where = {
-      ...(search && { pseudo: { contains: search, mode: "insensitive" as const } }),
-      ...(city && { city: { contains: city, mode: "insensitive" as const } }),
       ...(game && { gameProfiles: { some: { game: { slug: game } } } }),
     };
+
+    // Recherche (pseudo principal, autres pseudos, nom) et ville : comparées ici
+    // plutôt qu'en SQL pour ignorer accents, espaces et ponctuation.
+    if (search || city) {
+      const cityKey = city ? normalizeSearch(city) : "";
+      const candidates = await db.player.findMany({
+        where,
+        orderBy: { pseudo: "asc" },
+        select: { id: true, pseudo: true, name: true, city: true, aliases: { select: { pseudo: true } } },
+      });
+      const matches = candidates
+        .filter((p) => !city || (cityKey && normalizeSearch(p.city ?? "").includes(cityKey)))
+        .map((p) => ({ id: p.id, rank: search ? playerSearchRank(p, search) : 0 }))
+        .filter((m): m is { id: string; rank: number } => m.rank !== null)
+        .sort((a, b) => a.rank - b.rank); // tri stable : ordre alphabétique conservé
+
+      const ids = matches.slice(skip, skip + limit).map((m) => m.id);
+      const rows = await db.player.findMany({ where: { id: { in: ids } }, select: LIST_SELECT });
+      rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      return paginated(rows, matches.length, page, limit);
+    }
 
     const [players, total] = await Promise.all([
       db.player.findMany({
@@ -24,14 +54,7 @@ export async function GET(request: NextRequest) {
         skip,
         take: limit,
         orderBy: { pseudo: "asc" },
-        select: {
-          id: true, pseudo: true, city: true, region: true, isVerified: true, isActive: true,
-          gameProfiles: { select: { game: { select: { name: true, slug: true } } } },
-          teamMemberships: {
-            where: { leftAt: null },
-            select: { team: { select: { name: true, tag: true, slug: true } } },
-          },
-        },
+        select: LIST_SELECT,
       }),
       db.player.count({ where }),
     ]);

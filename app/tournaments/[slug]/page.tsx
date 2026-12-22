@@ -2,7 +2,7 @@
 import { useEffect, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
-import BracketView, { type BracketStage, resultsOrder, roundLabel } from "../../components/BracketView";
+import BracketView, { type BracketStage, nameOf, resultsOrder, roundLabel } from "../../components/BracketView";
 import { useApi } from "@/hooks/useApi";
 import { useTabParam } from "@/hooks/useTabParam";
 
@@ -268,8 +268,8 @@ export default function TournamentPage({ params }: { params: Promise<{ slug: str
                 {resultsOrder(bracket).map(({ stage, match }) => {
                     const [p1, p2] = match.participants;
                     if (!p1 || !p2) return null;
-                    const n1 = p1.team?.name ?? p1.player?.pseudo ?? "TBD";
-                    const n2 = p2.team?.name ?? p2.player?.pseudo ?? "TBD";
+                    const n1 = nameOf(p1);
+                    const n2 = nameOf(p2);
                     const label = roundLabel(stage, match);
                     return (
                       <div key={match.id} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg px-5 py-3.5 flex items-center gap-4 flex-wrap">

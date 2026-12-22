@@ -3,7 +3,7 @@ import Link from "next/link";
 import GameTag from "./GameTag";
 
 export interface PlayerCardData {
-  pseudo: string; city?: string; avatar?: string;
+  pseudo: string; name?: string | null; otherPseudos?: string[]; city?: string; avatar?: string;
   isVerified?: boolean; games?: string[]; totalPoints?: number;
 }
 
@@ -32,6 +32,14 @@ export default function PlayerCard({ player }: { player: PlayerCardData }) {
               </svg>
             )}
           </div>
+          {player.name && player.name !== player.pseudo && (
+            <p className="text-[var(--text-secondary)] text-[0.78rem] mb-1">{player.name}</p>
+          )}
+          {player.otherPseudos && player.otherPseudos.length > 0 && (
+            <p className="text-[var(--text-muted)] text-[0.75rem] mb-1 break-words">
+              Aussi connu sous : {player.otherPseudos.join(" · ")}
+            </p>
+          )}
           {player.city && (
             <p className="text-[var(--text-muted)] text-[0.78rem] mb-1">📍 {player.city}</p>
           )}
