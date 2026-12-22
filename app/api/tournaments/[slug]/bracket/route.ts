@@ -15,11 +15,14 @@ export async function GET(_request: NextRequest, { params }: Params) {
       orderBy: { stageNumber: "asc" },
       include: {
         matches: {
-          orderBy: { scheduledAt: "asc" },
+          orderBy: [{ round: "asc" }, { matchNumber: "asc" }, { scheduledAt: "asc" }],
           include: {
             participants: {
+              orderBy: { slot: "asc" },
               include: {
                 team: { select: { name: true, tag: true } },
+                // Tournois SOLO : le participant est un joueur
+                player: { select: { pseudo: true } },
               },
             },
           },

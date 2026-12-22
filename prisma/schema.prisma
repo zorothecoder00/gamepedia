@@ -265,6 +265,7 @@ model Player {
   gameProfiles          PlayerGameProfile[]
   teamMemberships       TeamMember[]
   matchPerformances     PlayerMatchPerformance[]
+  matchParticipations   MatchParticipant[]
   rankingEntries        RankingEntry[]
   achievements          PlayerAchievement[]
   soloTournamentEntries TournamentParticipant[]  @relation("SoloParticipant")
@@ -592,15 +593,21 @@ model MatchParticipant {
   matchId String
   match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
-  // Participant (équipe ou joueur)
-  teamId String?
-  team   Team?   @relation(fields: [teamId], references: [id])
+  // Participant : une équipe (tournois TEAM) ou un joueur (tournois SOLO)
+  teamId   String?
+  team     Team?   @relation(fields: [teamId], references: [id])
+  playerId String?
+  player   Player? @relation(fields: [playerId], references: [id])
+
+  // Ordre d'affichage dans le match (1 = haut du bracket, 2 = bas)
+  slot Int?
 
   score     Int? // Score final (rounds gagnés, buts marqués, kills...)
   isWinner  Boolean?
   isForfeit Boolean  @default(false)
 
   @@unique([matchId, teamId])
+  @@unique([matchId, playerId])
   @@map("match_participants")
 }
 

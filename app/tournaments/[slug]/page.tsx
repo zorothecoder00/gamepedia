@@ -2,6 +2,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import TierBadge from "../../components/TierBadge";
+import BracketView, { type BracketStage } from "../../components/BracketView";
 import { useApi } from "@/hooks/useApi";
 
 const BRACKET_REFRESH_MS = 25_000;
@@ -11,22 +12,6 @@ interface Participant {
   pseudoUsed?: string | null;
   player?: { pseudo: string; name?: string | null; city?: string };
   team?: { name: string; tag: string; slug: string };
-}
-
-interface MatchParticipant {
-  score?: number; isWinner?: boolean;
-  player?: { pseudo: string };
-  team?: { name: string; tag: string };
-}
-
-interface Match {
-  id: string;
-  participants: MatchParticipant[];
-}
-
-interface Stage {
-  id: string; name: string; order: number;
-  matches: Match[];
 }
 
 interface Tournament {
@@ -63,15 +48,6 @@ function InfoItem({ icon, text }: { icon: string; text: string }) {
   );
 }
 
-function MatchRow({ name, score, isWinner }: { name: string; score?: number; isWinner?: boolean }) {
-  return (
-    <div className={`px-3.5 py-2 flex justify-between items-center ${isWinner ? "bg-[rgba(0,230,118,0.06)]" : "bg-transparent"}`}>
-      <span className={`text-[0.82rem] ${isWinner ? "text-[var(--accent-green)] font-bold" : "text-[var(--text-muted)]"}`}>{name}</span>
-      <span className={`font-bold text-sm ${isWinner ? "text-[var(--accent-green)]" : "text-[var(--text-muted)]"}`}>{score ?? "—"}</span>
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-7">
@@ -86,8 +62,9 @@ export default function TournamentPage({ params }: { params: Promise<{ slug: str
   const { slug } = use(params);
 
   const { data: tournament, loading } = useApi<Tournament>(`/api/tournaments/${slug}`);
-  const { data: bracket, loading: loadingBracket, refetch: refetchBracket } = useApi<Stage[]>(
-    activeTab === 2 ? `/api/tournaments/${slug}/bracket` : null, [activeTab],
+  const { data: bracket, loading: loadingBracket, refetch: refetchBracket } = useApi<BracketStage[]>(
+    // Chargé pour l'onglet Bracket et pour l'onglet Résultats
+    activeTab === 2 || activeTab === 3 ? `/api/tournaments/${slug}/bracket` : null, [activeTab === 2 || activeTab === 3],
   );
 
   // Rafraîchit le bracket automatiquement quand son onglet est actif et
@@ -270,33 +247,10 @@ export default function TournamentPage({ params }: { params: Promise<{ slug: str
             </div>
             {loadingBracket ? (
               <p className="text-[var(--text-muted)]">Chargement du bracket...</p>
-            ) : !bracket || bracket.length === 0 ? (
+            ) : !bracket || bracket.every((s) => s.matches.length === 0) ? (
               <p className="text-[var(--text-muted)]">Bracket non disponible.</p>
             ) : (
-              <div className="flex gap-6 overflow-x-auto pb-4">
-                {bracket.map((stage) => (
-                  <div key={stage.id} className="min-w-[240px] flex-[0_0_240px]">
-                    <div className="text-[0.78rem] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-3.5 text-center">
-                      {stage.name}
-                    </div>
-                    <div className="flex flex-col gap-4">
-                      {stage.matches.map((match) => {
-                        const [p1, p2] = match.participants;
-                        if (!p1) return null;
-                        const n1 = p1.team?.name ?? p1.player?.pseudo ?? "TBD";
-                        const n2 = p2?.team?.name ?? p2?.player?.pseudo ?? "TBD";
-                        return (
-                          <div key={match.id} className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">
-                            <MatchRow name={n1} score={p1.score} isWinner={p1.isWinner} />
-                            <div className="border-t border-[var(--border)]" />
-                            <MatchRow name={n2} score={p2?.score} isWinner={p2?.isWinner} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <BracketView stages={bracket} />
             )}
           </div>
         )}
