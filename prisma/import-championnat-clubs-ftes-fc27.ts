@@ -9,11 +9,11 @@
 //   mozart → Godswill, babayaga → Darkvirus, Edoo → Le Génie ;
 //   koro, absent, est retiré du tournoi.
 //
-// Les captures des poules ne donnent que les classements : les matchs de poule
-// ne sont pas importés (bilans repris dans la description).
+// Les trois matchs de koro (0-3 par forfait) ne sont donc pas importés.
 //
-// Crée tout dans une seule transaction, après contrôle du classement déduit du
-// bracket. Ne recrée rien si le tournoi existe déjà.
+// Crée tout dans une seule transaction, après contrôle des poules et du
+// classement déduit du bracket. Si le tournoi existe déjà sans ses poules, elles
+// sont ajoutées avant la phase finale ; sinon rien n'est modifié.
 // Simulation par défaut ; ajouter --apply pour écrire :
 //   node --env-file=.env.production.bak --import tsx prisma/import-championnat-clubs-ftes-fc27.ts [--apply]
 // ============================================================
@@ -59,13 +59,72 @@ const BRACKET: Score[] = [
 ];
 const THIRD: Score = [8, 3, "Godswill", "Dazaye", 4, 5];
 
+/** Buts marqués : colonne « Pts » de Challonge (hors matchs contre koro). */
+const POOLS: { name: string; goals: Record<string, number>; matches: Score[] }[] = [
+  {
+    name: "Groupe A",
+    goals: { Godswill: 12, Dazaye: 17, Betruger_30: 5, "Malcolm-XS": 1 },
+    matches: [
+      [1, 1, "Malcolm-XS", "Betruger_30", 1, 5],
+      [2, 1, "Dazaye", "Godswill", 2, 4],
+      [3, 2, "Godswill", "Malcolm-XS", 4, 0],
+      [4, 2, "Betruger_30", "Dazaye", 0, 7],
+      [5, 3, "Dazaye", "Malcolm-XS", 8, 0],
+      [6, 3, "Betruger_30", "Godswill", 0, 4],
+    ],
+  },
+  {
+    name: "Groupe B",
+    goals: { Khaos: 20, Ghostrasta: 13, Ernest: 3, Paul11: 4 },
+    matches: [
+      [1, 1, "Khaos", "Ghostrasta", 3, 3],
+      [2, 1, "Ernest", "Paul11", 3, 2],
+      [3, 2, "Paul11", "Khaos", 2, 7],
+      [4, 2, "Ghostrasta", "Ernest", 5, 0],
+      [5, 3, "Ernest", "Khaos", 0, 10],
+      [6, 3, "Ghostrasta", "Paul11", 5, 0],
+    ],
+  },
+  {
+    name: "Groupe C",
+    goals: { "marchand blanc": 13, Tin: 7, corazon: 6, marcosqui: 0 },
+    matches: [
+      [1, 1, "corazon", "marcosqui", 3, 0],
+      [2, 1, "marchand blanc", "Tin", 6, 3],
+      [3, 2, "Tin", "corazon", 1, 1],
+      [4, 2, "marcosqui", "marchand blanc", 0, 3],
+      [5, 3, "marchand blanc", "corazon", 4, 2],
+      [6, 3, "marcosqui", "Tin", 0, 3],
+    ],
+  },
+  {
+    name: "Groupe D",
+    goals: { "Le Génie": 11 - 3, Darkvirus: 7 - 3, "Chidi power": 5 - 3 },
+    matches: [
+      [2, 1, "Le Génie", "Chidi power", 4, 2],
+      [3, 2, "Chidi power", "Darkvirus", 0, 3],
+      [5, 3, "Le Génie", "Darkvirus", 4, 1],
+    ],
+  },
+];
+
+/** Les buts marqués doivent être ceux des classements Challonge. */
+function checkPools() {
+  for (const pool of POOLS) {
+    for (const [name, goals] of Object.entries(pool.goals)) {
+      const total = pool.matches.reduce((n, [, , a, b, sa, sb]) => n + (a === name ? sa : b === name ? sb : 0), 0);
+      if (total !== goals) throw new Error(`${pool.name}, ${name} : ${total} buts au lieu de ${goals}`);
+    }
+  }
+}
+
 const DESCRIPTION = `Championnat des clubs de la FTES sur EA Sports FC 27 : quatre poules (deux qualifiés par poule), puis élimination directe avec match pour la 3e place.
 
 Classements des poules :
 - Poule A : Godswill (3V), Dazaye (2V 1D), Betruger_30 (1V 2D), Malcolm-XS (3D)
 - Poule B : Khaos (2V 1N), Ghostrasta (2V 1N), Ernest (1V 2D), Paul11 (3D)
 - Poule C : marchand blanc (3V), Tin (1V 1N 1D), corazon (1V 1N 1D), marcosqui (3D)
-- Poule D : Le Génie, Darkvirus, Chidi power`;
+- Poule D : Le Génie (2V), Darkvirus (1V 1D), Chidi power (2D)`;
 
 function buildStages(id: (name: string) => string) {
   const toMatch = ([matchNumber, round, a, b, sa, sb]: Score) => ({
@@ -73,20 +132,71 @@ function buildStages(id: (name: string) => string) {
     round,
     status: "COMPLETED" as const,
     participants: [
-      { playerId: id(a), slot: 1, score: sa, isWinner: sa > sb },
-      { playerId: id(b), slot: 2, score: sb, isWinner: sb > sa },
+      { playerId: id(a), slot: 1, score: sa, isWinner: sa === sb ? null : sa > sb },
+      { playerId: id(b), slot: 2, score: sb, isWinner: sa === sb ? null : sb > sa },
     ],
   });
   const base = { format: "SINGLE_ELIMINATION" as const, bestOf: 1 };
   return [
-    { ...base, name: "Phase finale", stageNumber: 1, matches: BRACKET.map(toMatch) },
-    { ...base, name: "Match pour la 3e place", stageNumber: 2, matches: [toMatch(THIRD)] },
+    ...POOLS.map((p, i) => ({
+      name: p.name,
+      stageNumber: i + 1,
+      format: "ROUND_ROBIN" as const,
+      bestOf: 1,
+      matches: p.matches.map(toMatch),
+    })),
+    { ...base, name: "Phase finale", stageNumber: 5, matches: BRACKET.map(toMatch) },
+    { ...base, name: "Match pour la 3e place", stageNumber: 6, matches: [toMatch(THIRD)] },
   ];
+}
+
+/** Ajoute les poules à un tournoi importé avec sa seule phase finale. */
+async function addPools(t: { id: string; stages: { id: string; name: string; format: string }[] }) {
+  if (t.stages.some((s) => s.format === "ROUND_ROBIN")) {
+    console.log("Le tournoi a déjà ses poules : rien à faire.");
+    return;
+  }
+  const participants = await db.tournamentParticipant.findMany({
+    where: { tournamentId: t.id },
+    select: { playerId: true, pseudoUsed: true },
+  });
+  const stages = buildStages((name) => {
+    const id = participants.find((p) => p.pseudoUsed === name)?.playerId;
+    if (!id) throw new Error(`Participant introuvable : ${name}`);
+    return id;
+  });
+  const finals = t.stages.map((s) => {
+    const stage = stages.find((x) => x.name === s.name);
+    if (!stage) throw new Error(`Phase inattendue : ${s.name}`);
+    return { id: s.id, stageNumber: stage.stageNumber };
+  });
+  console.log("Le tournoi existe déjà : ajout des poules.");
+  if (!apply) return;
+
+  await db.$transaction(
+    async (tx) => {
+      for (const { id, stageNumber } of finals) await tx.tournamentStage.update({ where: { id }, data: { stageNumber } });
+      for (const { matches, ...stage } of stages.filter((s) => s.format === "ROUND_ROBIN")) {
+        await tx.tournamentStage.create({
+          data: {
+            ...stage,
+            tournamentId: t.id,
+            startDate: new Date("2026-12-26T11:30:00Z"),
+            matches: { create: matches.map(({ participants, ...m }) => ({ ...m, participants: { create: participants } })) },
+          },
+        });
+      }
+      await tx.tournament.update({ where: { id: t.id }, data: { description: DESCRIPTION } });
+    },
+    { timeout: 60_000, maxWait: 15_000 }, // base distante
+  );
+  console.log("✓ Poules ajoutées");
 }
 
 async function main() {
   console.log(`Base : ${new URL(process.env.DATABASE_URL!).hostname} — ${apply ? "ÉCRITURE" : "simulation"}`);
 
+  checkPools();
   // Le bracket doit redonner le top 8 publié par Challonge
   const placeOf = new Map(PLAYERS.map(([name, , place]) => [name, place]));
   const computed = bracketPlacements(
@@ -103,7 +213,7 @@ async function main() {
     db.playerAlias.findMany({ select: { pseudo: true, playerId: true, player: { select: { pseudo: true } } } }),
     db.player.findMany({ select: { id: true, pseudo: true } }),
     db.game.findUniqueOrThrow({ where: { slug: "ea-sports-fc-27" }, select: { id: true } }),
-    db.tournament.findUnique({ where: { slug: SLUG }, select: { id: true } }),
+    db.tournament.findUnique({ where: { slug: SLUG }, select: { id: true, stages: { select: { id: true, name: true, format: true } } } }),
     db.tournament.findUnique({
       where: { slug: "championnat-des-clubs-ftes-fc25" },
       select: { name: true, edition: true, location: true, venue: true, organizerName: true },
@@ -125,13 +235,19 @@ async function main() {
     }
     console.log(`  ${place}. ${name} → ${pseudo ?? "nouveau joueur"}`);
   }
-  if (existing) console.log("Le tournoi existe déjà : il n'est pas recréé.");
+  for (const s of buildStages((n) => n)) {
+    console.log(`${s.stageNumber}. ${s.name}`);
+    for (const { participants: [a, b] } of s.matches) console.log(`     ${a.playerId} ${a.score} – ${b.score} ${b.playerId}`);
+  }
+  if (existing) {
+    await addPools(existing);
+    return;
+  }
   if (!apply) return;
 
   const startDate = new Date("2026-12-26T11:30:00Z");
   const tournamentId =
-    existing?.id ??
-    (await db.$transaction(
+    await db.$transaction(
       async (tx) => {
         const ids = new Map(known);
         for (const [name, pseudo] of PLAYERS) {
@@ -181,7 +297,7 @@ async function main() {
         return t.id;
       },
       { timeout: 60_000, maxWait: 15_000 }, // base distante
-    ));
+    );
   console.log(`✓ Tournoi ${tournamentId}`);
 
   const points = await attributeTournamentPoints(tournamentId);
